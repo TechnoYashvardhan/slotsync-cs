@@ -21,6 +21,7 @@ import {
   LUNCH_BREAK_LABEL,
 } from '../utils/timeUtils';
 import { getSubjectAccent } from '../utils/subjectTheme';
+import { MaskedTextReveal } from './ui/MotionCraft';
 
 interface ScheduleTableProps {
   schedule: ScheduleRow[];
@@ -121,7 +122,7 @@ export const ScheduleTable: React.FC<ScheduleTableProps> = ({
       <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-2.5">
           <h1 className="font-display font-medium text-3xl sm:text-4xl tracking-[-0.02em] text-ink leading-tight">
-            All classes
+            <MaskedTextReveal text="All classes" stagger={0.06} />
           </h1>
           <p className="text-[15px] text-muted">
             Showing {filtered.length} of {schedule.length} scheduled lectures

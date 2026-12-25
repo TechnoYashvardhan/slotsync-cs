@@ -29,6 +29,7 @@ import {
   formatDuration,
 } from '../utils/timeUtils';
 import { getSubjectAccent } from '../utils/subjectTheme';
+import { MaskedTextReveal, SPRING_TACTILE } from './ui/MotionCraft';
 
 gsap.registerPlugin(useGSAP);
 
@@ -245,7 +246,7 @@ export const WeeklyTimetableView: React.FC<WeeklyTimetableViewProps> = ({
       <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-2.5">
           <h1 className="font-display font-medium text-3xl sm:text-4xl tracking-[-0.02em] text-ink leading-tight">
-            Weekly view
+            <MaskedTextReveal text="Weekly view" stagger={0.06} />
           </h1>
           <p className="text-[15px] text-muted">
             {weekDays.length > 0 &&
@@ -448,9 +449,10 @@ export const WeeklyTimetableView: React.FC<WeeklyTimetableViewProps> = ({
                         const r = item.row;
                         const accent = getSubjectAccent(r.subject);
                         return (
-                          <div
+                          <motion.div
                             key={`${r.id}-${idx}`}
-                            className={`p-3.5 rounded-lg border transition-colors space-y-2 ${accent.tint} ${accent.border}`}
+                            whileHover={{ y: -2, scale: 1.01, transition: SPRING_TACTILE }}
+                            className={`p-3.5 rounded-lg border transition-shadow hover:shadow-panel space-y-2 ${accent.tint} ${accent.border}`}
                           >
                             <div className="flex items-center justify-between font-mono text-[10.5px]">
                               <span className="inline-flex items-center gap-1.5 font-semibold text-ink tabular">
@@ -479,7 +481,7 @@ export const WeeklyTimetableView: React.FC<WeeklyTimetableViewProps> = ({
                                 <MapPin className="w-3 h-3 text-subtle" /> {r.venue}
                               </span>
                             </div>
-                          </div>
+                          </motion.div>
                         );
                       }
 

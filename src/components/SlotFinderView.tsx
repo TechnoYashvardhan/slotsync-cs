@@ -20,6 +20,7 @@ import {
   minutesToReadable,
 } from '../utils/timeUtils';
 import { MagneticButton } from './ui/MagneticButton';
+import { MaskedTextReveal, SpotlightCard, EASE_EXPO } from './ui/MotionCraft';
 
 gsap.registerPlugin(useGSAP);
 
@@ -108,7 +109,7 @@ export const SlotFinderView: React.FC<SlotFinderViewProps> = ({
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-2.5">
           <h1 className="font-display font-medium text-3xl sm:text-4xl tracking-[-0.02em] text-ink leading-tight">
-            Find free time
+            <MaskedTextReveal text="Find free time" stagger={0.055} />
           </h1>
           <p className="text-[15px] text-muted max-w-xl leading-relaxed">
             Choose a date, how long you need, and which batches should attend. Lunch break (10:30–11:45 AM) and 5-minute walking gaps are already respected.
@@ -346,7 +347,7 @@ export const SlotFinderView: React.FC<SlotFinderViewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-line border border-line rounded-xl overflow-hidden">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {freeSlots.map((slot, idx) => {
               const { available: freeFaculty } = getAvailableTeachers(
                 schedule,
@@ -364,9 +365,11 @@ export const SlotFinderView: React.FC<SlotFinderViewProps> = ({
               );
 
               return (
-                <article
+                <SpotlightCard
                   key={slot.id}
-                  className="slot-card group bg-surface hover:bg-elevated p-6 flex flex-col justify-between gap-6 transition-colors duration-200"
+                  as="article"
+                  delay={idx * 0.05}
+                  className="slot-card group rounded-xl border border-line bg-surface p-6 shadow-panel"
                 >
                   <div className="space-y-5">
                     <div className="flex items-center justify-between font-mono text-[10.5px]">
@@ -435,12 +438,12 @@ export const SlotFinderView: React.FC<SlotFinderViewProps> = ({
                         batches: slot.applicableBatches,
                       })
                     }
-                    className="w-full h-10 rounded-md border border-line-strong bg-canvas hover:bg-signal hover:border-signal hover:text-signal-ink text-ink text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer"
+                    className="mt-6 w-full h-10 rounded-lg border border-line-strong bg-canvas hover:bg-signal hover:border-signal hover:text-signal-ink text-ink text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer active:scale-[0.97]"
                   >
                     <span>Reserve Window</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </MagneticButton>
-                </article>
+                </SpotlightCard>
               );
             })}
           </div>

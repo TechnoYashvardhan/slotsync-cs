@@ -1,7 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useGSAP } from '@gsap/react';
+import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Search,
@@ -26,8 +23,14 @@ import { countScheduleConflicts } from '../utils/scheduleEngine';
 import { PrecisionDayRuler } from './ui/PrecisionDayRuler';
 import { CountUpNumber } from './ui/CountUpNumber';
 import { MagneticButton } from './ui/MagneticButton';
-
-gsap.registerPlugin(useGSAP, ScrollTrigger);
+import {
+  DrawnRule,
+  EASE_EXPO,
+  MaskedTextReveal,
+  ScrollParallax,
+  SPRING_TACTILE,
+  SpotlightCard,
+} from './ui/MotionCraft';
 
 interface DashboardViewProps {
   schedule: ScheduleRow[];
@@ -165,7 +168,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenBooking,
   onExportPDF,
 }) => {
-  const rootRef = useRef<HTMLDivElement>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const metrics = useMemo(() => {
@@ -181,73 +183,69 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   }, [schedule]);
 
-  useGSAP(
-    () => {
-      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (prefersReduced) return;
-
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-      tl.fromTo(
-        '.hero-stagger',
-        { y: 18, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.6, stagger: 0.07 }
-      );
-
-      gsap.utils.toArray<HTMLElement>('.scroll-reveal').forEach((el) => {
-        gsap.fromTo(
-          el,
-          { y: 20, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.55,
-            ease: 'power2.out',
-            scrollTrigger: { trigger: el, start: 'top 90%', once: true },
-          }
-        );
-      });
-    },
-    { scope: rootRef }
-  );
-
   return (
-    <div ref={rootRef} className="space-y-14 lg:space-y-20 pb-14">
+    <div className="space-y-16 lg:space-y-22 pb-16">
       {/* ─── Hero ─── */}
       <section className="pt-3 lg:pt-8 space-y-10">
         <div className="max-w-3xl space-y-5">
-          <p className="hero-stagger text-[14px] text-muted font-medium">
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: EASE_EXPO }}
+            className="text-[14px] text-muted font-medium"
+          >
             Department of Computer Science · Monday to Saturday, 8 AM – 5 PM
-          </p>
+          </motion.p>
 
-          <h1 className="hero-stagger font-display font-medium text-[clamp(2.1rem,4.6vw,3.9rem)] leading-[1.08] tracking-[-0.025em] text-ink">
-            Plan a calmer week for every batch, teacher, and lab.
+          <h1 className="font-display font-medium text-[clamp(2.1rem,4.7vw,3.95rem)] leading-[1.08] tracking-[-0.025em] text-ink">
+            <MaskedTextReveal
+              text="Plan a calmer week for every batch, teacher, and lab."
+              delay={0.06}
+              stagger={0.048}
+            />
           </h1>
 
-          <p className="hero-stagger text-[17px] text-muted leading-[1.6] max-w-2xl">
+          <motion.p
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.36, ease: EASE_EXPO }}
+            className="text-[17px] text-muted leading-[1.6] max-w-2xl"
+          >
             Spot empty hours between lectures, catch room clashes before they disrupt a class, and keep the whole department timetable easy to read.
-          </p>
+          </motion.p>
 
-          <div className="hero-stagger flex flex-wrap items-center gap-3 pt-2">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.46, ease: EASE_EXPO }}
+            className="flex flex-wrap items-center gap-3 pt-2"
+          >
             <MagneticButton
               type="button"
               onClick={() => onNavigate('finder')}
-              className="h-11 px-5 rounded-lg bg-signal hover:brightness-105 text-signal-ink text-[14px] font-semibold inline-flex items-center gap-2 shadow-signal-glow transition-[filter] cursor-pointer"
+              className="h-11 px-5 rounded-lg bg-signal hover:brightness-105 text-signal-ink text-[14px] font-semibold inline-flex items-center gap-2 shadow-signal-glow transition-[filter] cursor-pointer active:scale-[0.97]"
             >
               <Search className="w-4 h-4" />
               <span>Find free time</span>
             </MagneticButton>
 
-            <button
+            <motion.button
               type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
+              transition={SPRING_TACTILE}
               onClick={() => onNavigate('weekly')}
               className="h-11 px-5 rounded-lg bg-surface hover:bg-elevated border border-line-strong text-ink text-[14px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
               <CalendarDays className="w-4 h-4 text-muted" />
               <span>View weekly routine</span>
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
               type="button"
+              whileHover={{ x: 2 }}
+              whileTap={{ scale: 0.97 }}
+              transition={SPRING_TACTILE}
               onClick={() =>
                 onOpenBooking({
                   date: targetDate,
@@ -260,46 +258,61 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               <Plus className="w-4 h-4 text-signal" />
               <span>Book a session</span>
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
         </div>
 
-        {/* Calm, unnumbered summary sentence strip */}
-        <div className="hero-stagger flex flex-wrap items-center gap-x-8 gap-y-4 py-5 border-y border-line">
-          {[
-            { value: metrics.totalClasses, label: 'lectures scheduled' },
-            { value: allBatches.length, label: 'student batches' },
-            { value: allTeachers.length, label: 'faculty members' },
-            { value: allVenues.length, label: 'labs available' },
-            { value: metrics.totalHours, suffix: ' hrs', label: 'teaching load' },
-            {
-              value: metrics.conflictCount,
-              label: metrics.conflictCount === 0 ? 'clashes found' : 'clashes to review',
-              tone: metrics.conflictCount === 0 ? 'text-open' : 'text-crimson',
-            },
-          ].map((stat) => (
-            <div key={stat.label} className="flex items-baseline gap-2">
-              <span
-                className={`font-display font-semibold text-2xl sm:text-[28px] leading-none tabular ${
-                  stat.tone || 'text-ink'
-                }`}
+        {/* Calm Summary Strip with self-drawing borders */}
+        <div className="space-y-5">
+          <DrawnRule delay={0.35} />
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-4 py-1">
+            {[
+              { value: metrics.totalClasses, label: 'lectures scheduled' },
+              { value: allBatches.length, label: 'student batches' },
+              { value: allTeachers.length, label: 'faculty members' },
+              { value: allVenues.length, label: 'labs available' },
+              { value: metrics.totalHours, suffix: ' hrs', label: 'teaching load' },
+              {
+                value: metrics.conflictCount,
+                label: metrics.conflictCount === 0 ? 'clashes found' : 'clashes to review',
+                tone: metrics.conflictCount === 0 ? 'text-open' : 'text-crimson',
+              },
+            ].map((stat, i) => (
+              <motion.div
+                key={stat.label}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.42 + i * 0.05, ease: EASE_EXPO }}
+                className="flex items-baseline gap-2"
               >
-                <CountUpNumber value={stat.value} suffix={stat.suffix || ''} />
-              </span>
-              <span className="text-[14px] text-muted">{stat.label}</span>
-            </div>
-          ))}
+                <span
+                  className={`font-display font-semibold text-2xl sm:text-[28px] leading-none tabular ${
+                    stat.tone || 'text-ink'
+                  }`}
+                >
+                  <CountUpNumber value={stat.value} suffix={stat.suffix || ''} />
+                </span>
+                <span className="text-[14px] text-muted">{stat.label}</span>
+              </motion.div>
+            ))}
+          </div>
+          <DrawnRule delay={0.5} />
         </div>
 
-        {/* Interactive day overview */}
-        <div className="hero-stagger space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px] text-muted">
+        {/* Interactive day overview with gentle scroll parallax */}
+        <ScrollParallax offset={14} className="space-y-3">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: 0.55 }}
+            className="flex flex-wrap items-baseline justify-between gap-2 text-[13px] text-muted"
+          >
             <span>
               Currently showing <strong className="text-ink font-medium">{availableDates.length} dates</strong> ·{' '}
               <strong className="text-open font-medium">{commonFreeSlotsCount} open</strong>{' '}
               {commonFreeSlotsCount === 1 ? 'window' : 'windows'} on the selected day
             </span>
-          </div>
+          </motion.div>
 
           <PrecisionDayRuler
             schedule={schedule}
@@ -314,43 +327,56 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               })
             }
           />
-        </div>
+        </ScrollParallax>
       </section>
 
-      {/* ─── Workspace cards ─── */}
-      <section className="scroll-reveal space-y-7">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      {/* ─── Workspace Spotlight Cards ─── */}
+      <section className="space-y-7">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.4 }}
+          transition={{ duration: 0.6, ease: EASE_EXPO }}
+          className="flex flex-col sm:flex-row sm:items-end justify-between gap-3"
+        >
           <div className="space-y-1.5">
-            <h2 className="font-display font-medium text-2xl sm:text-[30px] text-ink leading-tight">
+            <h2 className="font-display font-medium text-2xl sm:text-[32px] text-ink leading-tight">
               Around the department
             </h2>
             <p className="text-[15px] text-muted">
               Jump straight to the view you need for today’s work.
             </p>
           </div>
-          <button
+          <motion.button
             type="button"
+            whileHover={{ x: 3 }}
+            transition={SPRING_TACTILE}
             onClick={onExportPDF}
             className="text-[14px] font-medium text-signal hover:underline inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
           >
             Save timetable as PDF
             <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {FEATURES.map((item) => {
+          {FEATURES.map((item, idx) => {
             const Icon = item.icon;
             return (
-              <button
+              <SpotlightCard
                 key={item.id}
+                as="button"
                 type="button"
+                delay={idx * 0.055}
                 onClick={() => (item.id === 'ai' ? onOpenAIModal() : onNavigate(item.id))}
-                className="group text-left p-6 rounded-xl border border-line bg-surface hover:bg-elevated hover:border-line-strong shadow-panel transition-all duration-200 flex flex-col justify-between gap-6 cursor-pointer"
+                className="group text-left p-6 rounded-xl border border-line bg-surface shadow-panel cursor-pointer"
               >
-                <div className="space-y-3.5">
-                  <div className="w-9 h-9 rounded-lg bg-sunken border border-line flex items-center justify-center text-muted group-hover:text-signal transition-colors">
-                    <Icon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                <div className="space-y-4">
+                  <div className="w-10 h-10 rounded-lg bg-sunken border border-line flex items-center justify-center text-muted group-hover:text-signal group-hover:border-signal/35 transition-colors duration-300">
+                    <Icon
+                      className="w-[18px] h-[18px] transition-transform duration-300 group-hover:scale-110"
+                      strokeWidth={1.75}
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <h3 className="font-display font-medium text-[20px] text-ink">
@@ -362,47 +388,75 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                 </div>
 
-                <span className="text-[13.5px] font-semibold text-ink group-hover:text-signal inline-flex items-center gap-1.5 transition-colors">
+                <span className="pt-6 text-[13.5px] font-semibold text-ink group-hover:text-signal inline-flex items-center gap-1.5 transition-colors">
                   {item.action}
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
                 </span>
-              </button>
+              </SpotlightCard>
             );
           })}
         </div>
       </section>
 
       {/* ─── Everyday Rules & Questions ─── */}
-      <section className="scroll-reveal grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 pt-2">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 pt-2">
         <div className="lg:col-span-6 space-y-5">
-          <h2 className="font-display font-medium text-2xl text-ink">
+          <motion.h2
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.4 }}
+            transition={{ duration: 0.55, ease: EASE_EXPO }}
+            className="font-display font-medium text-2xl text-ink"
+          >
             Built around real schedules
-          </h2>
+          </motion.h2>
           <div className="divide-y divide-line border-t border-b border-line">
-            {HABITS.map((h) => {
+            {HABITS.map((h, idx) => {
               const Icon = h.icon;
               return (
-                <div key={h.title} className="py-4 flex items-start gap-3.5">
-                  <Icon className="w-[18px] h-[18px] text-signal mt-0.5 flex-shrink-0" strokeWidth={1.75} />
+                <motion.div
+                  key={h.title}
+                  initial={{ opacity: 0, x: -12 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.4 }}
+                  transition={{ duration: 0.45, delay: idx * 0.05, ease: EASE_EXPO }}
+                  className="py-4 flex items-start gap-3.5 group"
+                >
+                  <Icon
+                    className="w-[18px] h-[18px] text-signal mt-0.5 flex-shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3"
+                    strokeWidth={1.75}
+                  />
                   <div className="space-y-0.5">
                     <h4 className="text-[15px] font-semibold text-ink">{h.title}</h4>
                     <p className="text-[14px] text-muted leading-[1.55]">{h.text}</p>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
         </div>
 
         <div className="lg:col-span-6 space-y-5">
-          <h2 className="font-display font-medium text-2xl text-ink">
+          <motion.h2
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.4 }}
+            transition={{ duration: 0.55, ease: EASE_EXPO }}
+            className="font-display font-medium text-2xl text-ink"
+          >
             Common questions
-          </h2>
+          </motion.h2>
           <div className="divide-y divide-line border-t border-b border-line">
             {FAQS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.q}>
+                <motion.div
+                  key={item.q}
+                  initial={{ opacity: 0, x: 12 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.4 }}
+                  transition={{ duration: 0.45, delay: idx * 0.05, ease: EASE_EXPO }}
+                >
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
@@ -412,11 +466,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <span className="text-[15px] font-semibold text-ink group-hover:text-signal transition-colors">
                       {item.q}
                     </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-subtle flex-shrink-0 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-signal' : ''
-                      }`}
-                    />
+                    <motion.span
+                      animate={{ rotate: isOpen ? 180 : 0 }}
+                      transition={SPRING_TACTILE}
+                      className="flex-shrink-0"
+                    >
+                      <ChevronDown
+                        className={`w-4 h-4 transition-colors ${
+                          isOpen ? 'text-signal' : 'text-subtle'
+                        }`}
+                      />
+                    </motion.span>
                   </button>
                   <AnimatePresence initial={false}>
                     {isOpen && (
@@ -424,7 +484,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: 'auto', opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{ duration: 0.28, ease: EASE_EXPO }}
                         className="overflow-hidden"
                       >
                         <p className="pb-4 text-[14px] text-muted leading-[1.6] pr-6">
@@ -433,7 +493,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </div>
+                </motion.div>
               );
             })}
           </div>

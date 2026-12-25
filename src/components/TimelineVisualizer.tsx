@@ -31,6 +31,7 @@ import {
 import { getResourceFreeSlots } from '../utils/scheduleEngine';
 import { checkBookingConflicts } from '../utils/conflictChecker';
 import { getSubjectAccent } from '../utils/subjectTheme';
+import { EASE_EXPO, MaskedTextReveal, SPRING_TACTILE } from './ui/MotionCraft';
 
 gsap.registerPlugin(useGSAP);
 
@@ -338,7 +339,7 @@ export const TimelineVisualizer: React.FC<TimelineVisualizerProps> = ({
       <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-2.5">
           <h1 className="font-display font-medium text-3xl sm:text-4xl tracking-[-0.02em] text-ink leading-tight">
-            Day timeline
+            <MaskedTextReveal text="Day timeline" stagger={0.06} />
           </h1>
           <p className="text-[15px] text-muted max-w-xl leading-relaxed">
             See batches, faculty, and computer labs side by side from 8:00 AM to 5:00 PM, and test a session for clashes before booking.
@@ -546,10 +547,13 @@ export const TimelineVisualizer: React.FC<TimelineVisualizerProps> = ({
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-px bg-line border border-line rounded-lg overflow-hidden">
-          {heatmap.map((h) => (
-            <div
+          {heatmap.map((h, i) => (
+            <motion.div
               key={h.label}
-              className={`p-3 flex flex-col justify-between gap-2 ${
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: i * 0.04, ease: EASE_EXPO }}
+              className={`relative p-3 flex flex-col justify-between gap-2 overflow-hidden ${
                 h.state === 'recess'
                   ? 'bg-hatch-recess'
                   : h.state === 'peak'
@@ -559,8 +563,8 @@ export const TimelineVisualizer: React.FC<TimelineVisualizerProps> = ({
                   : 'bg-surface'
               }`}
             >
-              <span className="font-mono text-[10px] text-muted tabular">{h.label}</span>
-              <div className="flex items-baseline justify-between">
+              <span className="font-mono text-[10px] text-muted tabular relative z-10">{h.label}</span>
+              <div className="flex items-baseline justify-between relative z-10">
                 <span
                   className={`font-mono text-sm font-bold tabular ${
                     h.state === 'recess'
@@ -580,7 +584,22 @@ export const TimelineVisualizer: React.FC<TimelineVisualizerProps> = ({
                   </span>
                 )}
               </div>
-            </div>
+              {h.state !== 'recess' && (
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: h.pct / 100 }}
+                  transition={{ duration: 0.75, delay: 0.15 + i * 0.05, ease: EASE_EXPO }}
+                  style={{ transformOrigin: '0% 50%' }}
+                  className={`h-[2px] rounded-full mt-1 ${
+                    h.state === 'peak'
+                      ? 'bg-crimson'
+                      : h.state === 'moderate'
+                      ? 'bg-cobalt'
+                      : 'bg-open/70'
+                  }`}
+                />
+              )}
+            </motion.div>
           ))}
         </div>
       </section>
@@ -923,33 +942,40 @@ export const TimelineVisualizer: React.FC<TimelineVisualizerProps> = ({
         )}
       </section>
 
-      {/* Hover Tooltip */}
-      {hoveredRow && tooltipPos && (
-        <div
-          style={{
-            position: 'fixed',
-            left: `${tooltipPos.x}px`,
-            top: tooltipPos.y < 190 ? `${tooltipPos.y + 42}px` : `${tooltipPos.y - 10}px`,
-            transform: tooltipPos.y < 190 ? 'translate(-50%, 0%)' : 'translate(-50%, -100%)',
-          }}
-          className="z-50 w-64 rounded-lg bg-surface border border-line-strong shadow-float p-3.5 text-xs space-y-1.5 pointer-events-none"
-        >
-          <div className="flex items-center justify-between border-b border-line pb-1.5 font-mono text-[10px]">
-            <span className="text-signal font-semibold uppercase">Scheduled</span>
-            <span className="text-subtle">{hoveredRow.date}</span>
-          </div>
-          <div className="font-display font-semibold text-sm text-ink leading-snug">
-            {hoveredRow.subject}
-          </div>
-          <div className="font-mono text-[11px] text-muted space-y-0.5">
-            <div>{hoveredRow.courseSem} · {hoveredRow.venue}</div>
-            <div>{hoveredRow.teacherName}</div>
-            <div className="text-open pt-1">
-              {hoveredRow.time} ({formatDuration(hoveredRow.endMinutes - hoveredRow.startMinutes)})
+      {/* Hover Tooltip with Spring Physics */}
+      <AnimatePresence>
+        {hoveredRow && tooltipPos && (
+          <motion.div
+            key={hoveredRow.id}
+            initial={{ opacity: 0, scale: 0.92, y: hoveredRow && tooltipPos.y < 190 ? -6 : 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94 }}
+            transition={SPRING_TACTILE}
+            style={{
+              position: 'fixed',
+              left: `${tooltipPos.x}px`,
+              top: tooltipPos.y < 190 ? `${tooltipPos.y + 42}px` : `${tooltipPos.y - 10}px`,
+              transform: tooltipPos.y < 190 ? 'translate(-50%, 0%)' : 'translate(-50%, -100%)',
+            }}
+            className="z-50 w-64 rounded-lg bg-surface border border-line-strong shadow-float p-3.5 text-xs space-y-1.5 pointer-events-none"
+          >
+            <div className="flex items-center justify-between border-b border-line pb-1.5 font-mono text-[10px]">
+              <span className="text-signal font-semibold uppercase">Scheduled</span>
+              <span className="text-subtle">{hoveredRow.date}</span>
             </div>
-          </div>
-        </div>
-      )}
+            <div className="font-display font-semibold text-sm text-ink leading-snug">
+              {hoveredRow.subject}
+            </div>
+            <div className="font-mono text-[11px] text-muted space-y-0.5">
+              <div>{hoveredRow.courseSem} · {hoveredRow.venue}</div>
+              <div>{hoveredRow.teacherName}</div>
+              <div className="text-open pt-1">
+                {hoveredRow.time} ({formatDuration(hoveredRow.endMinutes - hoveredRow.startMinutes)})
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

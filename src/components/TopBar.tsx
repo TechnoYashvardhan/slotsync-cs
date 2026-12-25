@@ -12,6 +12,7 @@ import {
 import type { NavTab } from './Sidebar';
 import { MagneticButton } from './ui/MagneticButton';
 import { SlotSyncLogo } from './ui/SlotSyncLogo';
+import { ScrollProgressRail } from './ui/MotionCraft';
 import { formatFriendlyDate } from '../utils/timeUtils';
 
 interface TopBarProps {
@@ -159,6 +160,9 @@ export function TopBar({
           )}
         </div>
       </div>
+
+      {/* Scroll-linked terracotta reading progress rail */}
+      <ScrollProgressRail />
     </header>
   );
 }

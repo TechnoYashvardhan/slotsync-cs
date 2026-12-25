@@ -13,6 +13,7 @@ import { parseScheduleCSV, CSVParseResult } from '../utils/csvParser';
 import { DEFAULT_MOCK_CSV } from '../data/mockData';
 import { RealTimeDataEditor } from './RealTimeDataEditor';
 import { CountUpNumber } from './ui/CountUpNumber';
+import { MaskedTextReveal } from './ui/MotionCraft';
 
 interface DataManagementViewProps {
   schedule: ScheduleRow[];
@@ -76,7 +77,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
       <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-2.5">
           <h1 className="font-display font-medium text-3xl sm:text-4xl tracking-[-0.02em] text-ink leading-tight">
-            Import & edit
+            <MaskedTextReveal text="Import & edit" stagger={0.06} />
           </h1>
           <p className="text-[15px] text-muted max-w-xl leading-relaxed">
             Update rows directly, upload a new CSV schedule, or export clean printable PDFs for the notice board.

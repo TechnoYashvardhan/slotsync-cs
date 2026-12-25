@@ -79,7 +79,7 @@ export async function fetchAvailableGeminiModels(apiKey?: string): Promise<strin
   }
 
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models`, {
       headers: {
         'x-goog-api-key': key,
       },
@@ -173,10 +173,11 @@ export async function generateGeminiContent(
   }
 
   let lastErrorMessage = '';
+  let fatalAuthError: Error | null = null;
 
   for (const currentModel of modelsToTry) {
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent`;
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
@@ -214,29 +215,35 @@ export async function generateGeminiContent(
         lastErrorMessage =
           errorData?.error?.message ||
           `Gemini API returned HTTP ${response.status} (${response.statusText})`;
-        
+
         // If 404 (model not found on this account), continue to next available model
         if (response.status === 404) {
           continue;
         }
 
-        // If it's an API key / auth error (400 / 403 / 401), fail immediately with clear instructions
+        // If it's an API key / auth error (400 / 403 / 401), abort the loop immediately
         if (response.status === 400 || response.status === 403 || response.status === 401) {
           if (
             lastErrorMessage.toLowerCase().includes('api_key') ||
             lastErrorMessage.toLowerCase().includes('key not valid') ||
             lastErrorMessage.toLowerCase().includes('unregistered') ||
-            response.status === 403
+            response.status === 403 ||
+            response.status === 401
           ) {
-            throw new Error(
-              `API Key Error: ${lastErrorMessage}. Please ensure you are using a valid Google AI Studio key starting with "AIzaSy" from aistudio.google.com/app/apikey.`
+            fatalAuthError = new Error(
+              `API Key Error: ${lastErrorMessage}. Please verify your key in Google AI Studio (aistudio.google.com/app/apikey).`
             );
+            break;
           }
         }
       }
     } catch (err: any) {
       lastErrorMessage = err.message || 'Network error connecting to Gemini';
     }
+  }
+
+  if (fatalAuthError) {
+    throw fatalAuthError;
   }
 
   throw new Error(lastErrorMessage || 'Failed to connect to Google Gemini service.');

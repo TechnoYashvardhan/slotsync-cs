@@ -1,94 +1,162 @@
 import React from 'react';
 import {
-  Cpu,
+  Search,
   Sparkles,
   Plus,
-  ShieldCheck,
-  RefreshCw,
-  FileText,
   Sun,
   Moon,
+  CheckCircle2,
+  AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
+import type { NavTab } from './Sidebar';
+import { MagneticButton } from './ui/MagneticButton';
+import { SlotSyncLogo } from './ui/SlotSyncLogo';
+import { formatFriendlyDate } from '../utils/timeUtils';
 
 interface TopBarProps {
+  activeTab: NavTab;
+  targetDate: string;
+  conflictCount: number;
   theme?: 'dark' | 'light';
+  sidebarCollapsed?: boolean;
   onToggleTheme?: () => void;
+  onOpenCommand: () => void;
   onOpenAIModal: () => void;
   onOpenBooking?: () => void;
   onLoadDemo: () => void;
-  onExportPDF: () => void;
 }
 
+const TAB_LABELS: Record<NavTab, string> = {
+  dashboard: 'Overview',
+  finder: 'Find Free Time',
+  timeline: 'Day Timeline',
+  weekly: 'Weekly View',
+  table: 'All Classes',
+  data: 'Import & Edit',
+};
+
 export function TopBar({
+  activeTab,
+  targetDate,
+  conflictCount,
   theme = 'dark',
+  sidebarCollapsed = false,
   onToggleTheme,
+  onOpenCommand,
   onOpenAIModal,
   onOpenBooking,
   onLoadDemo,
-  onExportPDF,
 }: TopBarProps) {
   return (
-    <header className="lg:hidden sticky top-0 z-30 bg-zinc-900/90 backdrop-blur-2xl border-b border-white/[0.08]">
-      <div className="flex items-center justify-between px-4 py-3">
-        {/* Brand */}
-        <div className="flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-            <Cpu className="w-4 h-4 text-white" />
+    <header
+      className={`sticky top-0 z-30 h-16 bg-canvas/88 backdrop-blur-md border-b border-line transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-[244px]'
+      }`}
+    >
+      <div className="h-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-3">
+        {/* Left */}
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="lg:hidden w-7 h-7 flex items-center justify-center flex-shrink-0 text-ink">
+            <SlotSyncLogo size={22} />
           </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-sm text-zinc-100">SlotSync</span>
-              <span className="text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-1.5 py-0.5 rounded">CS</span>
-            </div>
+
+          <div className="flex items-baseline gap-2.5 min-w-0">
+            <span className="font-display font-medium text-[17px] text-ink truncate">
+              {TAB_LABELS[activeTab]}
+            </span>
+            <span className="hidden md:inline text-[13px] text-subtle truncate">
+              {formatFriendlyDate(targetDate)}
+            </span>
           </div>
         </div>
 
-        {/* Actions */}
+        {/* Right */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenCommand}
+            className="hidden md:flex items-center gap-2.5 h-9 px-3 rounded-lg bg-surface hover:bg-elevated border border-line text-[13px] text-muted hover:text-ink transition-colors cursor-pointer min-w-[190px] lg:min-w-[220px]"
+          >
+            <Search size={14} className="text-subtle flex-shrink-0" />
+            <span className="flex-1 text-left truncate">Search schedule...</span>
+            <kbd className="font-mono text-[10px] text-subtle bg-sunken border border-line px-1.5 py-0.5 rounded-xs">
+              ⌘K
+            </kbd>
+          </button>
+
+          <div
+            className={`hidden xl:flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium ${
+              conflictCount === 0
+                ? 'border-open/25 bg-open/[0.1] text-open'
+                : 'border-crimson/30 bg-crimson/[0.1] text-crimson'
+            }`}
+          >
+            {conflictCount === 0 ? (
+              <>
+                <CheckCircle2 size={14} />
+                <span>No clashes</span>
+              </>
+            ) : (
+              <>
+                <AlertTriangle size={14} />
+                <span>
+                  {conflictCount} clash{conflictCount === 1 ? '' : 'es'}
+                </span>
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenCommand}
+            className="md:hidden h-9 w-9 flex items-center justify-center rounded-lg border border-line bg-surface text-muted hover:text-ink cursor-pointer"
+            aria-label="Search schedule"
+          >
+            <Search size={15} />
+          </button>
+
           {onToggleTheme && (
             <button
               type="button"
               onClick={onToggleTheme}
-              className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-                theme === 'light'
-                  ? 'bg-amber-500/10 text-amber-600 border-amber-500/20'
-                  : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
-              }`}
-              title="Toggle Theme"
+              className="lg:hidden h-9 w-9 flex items-center justify-center rounded-lg border border-line bg-surface text-muted hover:text-ink cursor-pointer"
+              aria-label="Switch reading theme"
             >
-              {theme === 'light' ? <Sun size={18} /> : <Moon size={18} />}
+              {theme === 'dark' ? <Moon size={15} /> : <Sun size={15} />}
             </button>
           )}
 
           <button
-            onClick={onOpenAIModal}
-            className="relative p-2 rounded-lg bg-violet-500/10 text-violet-400 hover:bg-violet-500/20 border border-violet-500/20 transition-colors cursor-pointer"
-            title="AI Copilot"
+            type="button"
+            onClick={onLoadDemo}
+            className="lg:hidden h-9 w-9 flex items-center justify-center rounded-lg border border-line bg-surface text-muted hover:text-ink cursor-pointer"
+            title="Reset to default timetable"
+            aria-label="Reset timetable"
           >
-            <Sparkles size={18} />
-            <span className="absolute top-1 right-1 flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
-            </span>
+            <RefreshCw size={14} />
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAIModal}
+            className="h-9 px-3 flex items-center gap-1.5 rounded-lg border border-line bg-surface hover:bg-elevated text-[13px] font-medium text-ink transition-colors cursor-pointer"
+          >
+            <Sparkles size={14} className="text-cobalt" />
+            <span className="hidden sm:inline">Assistant</span>
           </button>
 
           {onOpenBooking && (
-            <button
+            <MagneticButton
+              type="button"
+              strength={0.18}
               onClick={onOpenBooking}
-              className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20 transition-colors cursor-pointer"
-              title="Book a Class"
+              className="h-9 px-3.5 rounded-lg bg-signal hover:brightness-105 text-signal-ink text-[13px] font-semibold flex items-center gap-1.5 transition-[filter] shadow-signal-glow cursor-pointer"
             >
-              <Plus size={18} />
-            </button>
+              <Plus size={15} strokeWidth={2.3} />
+              <span className="hidden sm:inline">Book slot</span>
+            </MagneticButton>
           )}
-
-          <button
-            onClick={onLoadDemo}
-            className="p-2 rounded-lg bg-zinc-800/60 text-zinc-400 hover:text-zinc-200 border border-white/[0.05] transition-colors cursor-pointer"
-            title="Reset to Verified Timetable Data"
-          >
-            <RefreshCw size={16} />
-          </button>
         </div>
       </div>
     </header>

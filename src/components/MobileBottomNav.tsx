@@ -1,15 +1,14 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import {
-  LayoutDashboard,
+  Home,
   Search,
-  Calendar,
+  CalendarRange,
   CalendarDays,
-  Layers,
+  BookOpen,
   Database,
 } from 'lucide-react';
-
-export type NavTab = 'dashboard' | 'finder' | 'timeline' | 'weekly' | 'table' | 'data';
+import type { NavTab } from './Sidebar';
 
 interface MobileBottomNavProps {
   activeTab: NavTab;
@@ -17,17 +16,20 @@ interface MobileBottomNavProps {
 }
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
-  { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
-  { id: 'finder', label: 'Find', icon: Search },
-  { id: 'timeline', label: 'Timeline', icon: Calendar },
-  { id: 'weekly', label: 'Weekly', icon: CalendarDays },
-  { id: 'table', label: 'Classes', icon: Layers },
+  { id: 'dashboard', label: 'Home', icon: Home },
+  { id: 'finder', label: 'Free', icon: Search },
+  { id: 'timeline', label: 'Day', icon: CalendarRange },
+  { id: 'weekly', label: 'Week', icon: CalendarDays },
+  { id: 'table', label: 'List', icon: BookOpen },
   { id: 'data', label: 'Data', icon: Database },
 ];
 
 export function MobileBottomNav({ activeTab, onChangeTab }: MobileBottomNavProps) {
   return (
-    <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-zinc-900/95 backdrop-blur-2xl border-t border-white/[0.08] px-2 pb-[env(safe-area-inset-bottom)]">
+    <nav
+      aria-label="Mobile navigation"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-xl border-t border-line px-1 pb-[env(safe-area-inset-bottom)]"
+    >
       <div className="flex items-center justify-around py-1.5">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -35,20 +37,21 @@ export function MobileBottomNav({ activeTab, onChangeTab }: MobileBottomNavProps
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => onChangeTab(item.id)}
-              className={`relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl min-w-[56px] transition-colors ${
-                isActive ? 'text-indigo-400' : 'text-zinc-500'
+              className={`relative flex-1 min-w-0 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                isActive ? 'text-signal' : 'text-subtle'
               }`}
             >
               {isActive && (
-                <motion.div
-                  layoutId="mobileNavIndicator"
-                  className="absolute inset-0 bg-indigo-500/10 rounded-xl"
-                  transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+                <motion.span
+                  layoutId="mobileTopRule"
+                  className="absolute -top-1.5 left-3 right-3 h-[2px] bg-signal rounded-full"
+                  transition={{ type: 'spring', stiffness: 440, damping: 32 }}
                 />
               )}
-              <Icon size={20} className="relative z-10" />
-              <span className="relative z-10 text-[10px] font-medium">{item.label}</span>
+              <Icon size={18} strokeWidth={isActive ? 2.1 : 1.7} />
+              <span className="text-[11px] font-medium truncate">{item.label}</span>
             </button>
           );
         })}

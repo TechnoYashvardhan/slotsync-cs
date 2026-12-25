@@ -10,19 +10,31 @@ import { minutesToReadable } from './timeUtils';
 /**
  * Converts current schedule rows to a formatted CSV string including Subject.
  */
+function dateKey(dateStr: string): number {
+  const [d, m, y] = dateStr.split('-').map(Number);
+  if (!d || !m || !y) return 0;
+  return new Date(y, m - 1, d).getTime();
+}
+
+function neutralizeCSVFormula(val: string): string {
+  if (!val) return val;
+  return /^[=+\-@\t\r]/.test(val) ? `'${val}` : val;
+}
+
 export function scheduleToCSVString(schedule: ScheduleRow[]): string {
   const sorted = [...schedule].sort((a, b) => {
-    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    const diff = dateKey(a.date) - dateKey(b.date);
+    if (diff !== 0) return diff;
     return a.startMinutes - b.startMinutes;
   });
 
   const exportData = sorted.map((row) => ({
     Date: row.date,
     Time: row.time,
-    CourseSem: row.courseSem,
-    Subject: row.subject || 'Computer Science Lecture',
-    'Teacher Name': row.teacherName,
-    Venue: row.venue,
+    CourseSem: neutralizeCSVFormula(row.courseSem),
+    Subject: neutralizeCSVFormula(row.subject || 'Computer Science Lecture'),
+    'Teacher Name': neutralizeCSVFormula(row.teacherName),
+    Venue: neutralizeCSVFormula(row.venue),
   }));
 
   return Papa.unparse(exportData, {

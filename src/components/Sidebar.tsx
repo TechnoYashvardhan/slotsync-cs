@@ -1,21 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
-  LayoutDashboard,
+  Home,
   Search,
-  Calendar,
+  CalendarRange,
   CalendarDays,
-  Layers,
+  BookOpen,
   Database,
   Sparkles,
-  Plus,
-  ChevronLeft,
-  ChevronRight,
-  Cpu,
   FileText,
+  PanelLeftClose,
+  PanelLeftOpen,
   Sun,
   Moon,
+  Plus,
 } from 'lucide-react';
+import { SlotSyncLogo } from './ui/SlotSyncLogo';
 
 export type NavTab = 'dashboard' | 'finder' | 'timeline' | 'weekly' | 'table' | 'data';
 
@@ -25,19 +25,21 @@ interface SidebarProps {
   totalLectures: number;
   freeSlotsCount: number;
   theme?: 'dark' | 'light';
+  collapsed: boolean;
+  onToggleCollapse: () => void;
   onToggleTheme?: () => void;
   onOpenAIModal: () => void;
   onOpenBooking?: () => void;
   onExportPDF: () => void;
 }
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType; badge?: string }[] = [
-  { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
-  { id: 'finder', label: 'Find Slots', icon: Search },
-  { id: 'timeline', label: 'Timeline', icon: Calendar },
-  { id: 'weekly', label: 'Weekly Grid', icon: CalendarDays },
-  { id: 'table', label: 'Classes', icon: Layers },
-  { id: 'data', label: 'Data Center', icon: Database },
+const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
+  { id: 'dashboard', label: 'Overview', icon: Home },
+  { id: 'finder', label: 'Find Free Time', icon: Search },
+  { id: 'timeline', label: 'Day Timeline', icon: CalendarRange },
+  { id: 'weekly', label: 'Weekly View', icon: CalendarDays },
+  { id: 'table', label: 'All Classes', icon: BookOpen },
+  { id: 'data', label: 'Import & Edit', icon: Database },
 ];
 
 export function Sidebar({
@@ -46,102 +48,142 @@ export function Sidebar({
   totalLectures,
   freeSlotsCount,
   theme = 'dark',
+  collapsed,
+  onToggleCollapse,
   onToggleTheme,
   onOpenAIModal,
   onOpenBooking,
   onExportPDF,
 }: SidebarProps) {
-  const [collapsed, setCollapsed] = useState(false);
-
-  // Keyboard shortcut: Ctrl+B to toggle sidebar
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
-        setCollapsed((prev) => !prev);
+        onToggleCollapse();
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const idx = parseInt(e.key, 10) - 1;
+      if (idx >= 0 && idx < NAV_ITEMS.length) {
+        onChangeTab(NAV_ITEMS[idx].id);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onChangeTab, onToggleCollapse]);
 
   return (
     <aside
-      className={`hidden lg:flex fixed top-4 left-4 z-40 h-[calc(100vh-2rem)] flex-col justify-between rounded-2xl bg-zinc-900/80 backdrop-blur-2xl border border-white/[0.08] shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] ${collapsed ? 'w-[72px] p-2.5' : 'w-[240px] p-3.5'
-        }`}
+      className={`hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col justify-between bg-surface border-r border-line transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        collapsed ? 'w-[72px]' : 'w-[244px]'
+      }`}
     >
-      {/* Top Section */}
-      <div>
+      <div className="flex flex-col">
         {/* Brand */}
-        <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'} px-1 py-3 mb-3`}>
-          {!collapsed && (
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 flex-shrink-0">
-                <Cpu className="w-4.5 h-4.5 text-white" />
-              </div>
-              <div>
-                <span className="font-bold text-sm text-zinc-100 tracking-tight">SlotSync</span>
-                <span className="ml-1 text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-1.5 py-0.5 rounded">CS</span>
-                <span className="block text-[10px] text-zinc-500 font-mono mt-0.5">Dept of Computer Science</span>
-              </div>
-            </div>
-          )}
-
-          {collapsed && (
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-              <Cpu className="w-4.5 h-4.5 text-white" />
-            </div>
-          )}
-
+        <div
+          className={`h-16 border-b border-line flex items-center ${
+            collapsed ? 'justify-center px-0' : 'justify-between px-5'
+          }`}
+        >
           <button
-            onClick={() => setCollapsed(!collapsed)}
-            className={`p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer ${collapsed ? 'hidden' : ''}`}
-            title="Toggle Sidebar (Ctrl+B)"
+            type="button"
+            onClick={() => onChangeTab('dashboard')}
+            className="flex items-center gap-2.5 group cursor-pointer"
+            aria-label="SlotSync CS Home"
           >
-            <ChevronLeft size={16} />
+            <div className="w-8 h-8 flex items-center justify-center flex-shrink-0 text-ink">
+              <SlotSyncLogo size={26} />
+            </div>
+            {!collapsed && (
+              <div className="text-left leading-tight">
+                <div className="font-display font-semibold text-[16px] text-ink tracking-tight">
+                  SlotSync
+                </div>
+                <div className="text-[11px] text-subtle">CS Department</div>
+              </div>
+            )}
           </button>
+
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className="p-1.5 rounded-md text-subtle hover:text-ink hover:bg-elevated transition-colors cursor-pointer"
+              title="Collapse sidebar (Ctrl+B)"
+              aria-label="Collapse sidebar"
+            >
+              <PanelLeftClose size={15} />
+            </button>
+          )}
         </div>
 
         {/* Navigation */}
-        <nav className="space-y-1">
+        <nav className={`space-y-1 pt-5 ${collapsed ? 'px-2.5' : 'px-3'}`} aria-label="Main navigation">
+          {!collapsed && (
+            <div className="px-3 pb-1.5 text-[11px] font-medium text-subtle">
+              Schedule
+            </div>
+          )}
+
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
+            const badge =
+              item.id === 'finder' && freeSlotsCount > 0
+                ? freeSlotsCount
+                : item.id === 'table' && totalLectures > 0
+                ? totalLectures
+                : null;
+
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => onChangeTab(item.id)}
-                className={`w-full flex items-center gap-3 rounded-xl text-[13px] font-medium transition-all relative group cursor-pointer ${collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'
-                  } ${isActive
-                    ? 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/25'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60 border border-transparent'
-                  }`}
                 title={collapsed ? item.label : undefined}
+                className={`relative w-full flex items-center rounded-lg text-[14px] transition-colors cursor-pointer group ${
+                  collapsed ? 'justify-center h-10 px-0' : 'h-10 px-3 gap-3'
+                } ${isActive ? 'text-ink font-semibold' : 'text-muted hover:text-ink font-medium'}`}
               >
-                {/* Animated active indicator */}
                 {isActive && (
                   <motion.div
-                    layoutId="sidebarActiveIndicator"
-                    className="absolute inset-0 bg-indigo-500/15 rounded-xl border border-indigo-500/25"
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    layoutId="railActiveBg"
+                    className="absolute inset-0 rounded-lg bg-elevated border border-line"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                   />
                 )}
+
                 <Icon
-                  size={18}
-                  className={`relative z-10 flex-shrink-0 ${isActive ? 'text-indigo-400' : 'group-hover:scale-110 transition-transform'
-                    }`}
+                  size={16}
+                  strokeWidth={isActive ? 2.1 : 1.75}
+                  className={`relative z-10 flex-shrink-0 ${
+                    isActive ? 'text-signal' : 'text-subtle group-hover:text-ink'
+                  }`}
                 />
+
                 {!collapsed && (
-                  <span className="relative z-10 truncate flex-1 text-left">{item.label}</span>
-                )}
-                {!collapsed && item.id === 'finder' && freeSlotsCount > 0 && (
-                  <span className="relative z-10 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
-                    {freeSlotsCount}
+                  <span className="relative z-10 flex-1 text-left truncate">
+                    {item.label}
                   </span>
                 )}
-                {!collapsed && item.id === 'table' && totalLectures > 0 && (
-                  <span className="relative z-10 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-white/[0.06]">
-                    {totalLectures}
+
+                {!collapsed && badge !== null && (
+                  <span
+                    className={`relative z-10 font-mono text-[11px] tabular px-1.5 py-0.5 rounded-sm ${
+                      item.id === 'finder'
+                        ? 'text-open bg-open/12'
+                        : 'text-subtle bg-sunken'
+                    }`}
+                  >
+                    {badge}
                   </span>
                 )}
               </button>
@@ -149,89 +191,87 @@ export function Sidebar({
           })}
         </nav>
 
-        {/* Separator */}
-        <div className="h-px bg-white/[0.06] my-3" />
-
-        {/* Quick Actions */}
-        <div className="space-y-1.5">
-          <button
-            onClick={onOpenAIModal}
-            className={`w-full flex items-center gap-2.5 rounded-xl text-[13px] font-medium text-violet-400 hover:bg-violet-500/10 border border-transparent hover:border-violet-500/20 transition-all cursor-pointer ${collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'
-              }`}
-            title={collapsed ? 'AI Copilot' : undefined}
-          >
-            <span className="relative flex-shrink-0">
-              <Sparkles size={18} />
-              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500" />
-              </span>
-            </span>
-            {!collapsed && <span>AI Copilot</span>}
-          </button>
+        {/* Actions */}
+        <div className={`mt-6 pt-5 border-t border-line space-y-1 ${collapsed ? 'px-2.5' : 'px-3'}`}>
+          {!collapsed && (
+            <div className="px-3 pb-1.5 text-[11px] font-medium text-subtle">
+              Quick actions
+            </div>
+          )}
 
           {onOpenBooking && (
             <button
+              type="button"
               onClick={onOpenBooking}
-              className={`w-full flex items-center gap-2.5 rounded-xl text-[13px] font-medium text-emerald-400 hover:bg-emerald-500/10 border border-transparent hover:border-emerald-500/20 transition-all cursor-pointer ${collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'
-                }`}
-              title={collapsed ? 'Book a Class' : undefined}
+              title={collapsed ? 'Book a session' : undefined}
+              className={`w-full flex items-center rounded-lg text-[14px] font-medium text-muted hover:text-ink hover:bg-elevated transition-colors cursor-pointer ${
+                collapsed ? 'justify-center h-9' : 'h-9 px-3 gap-3'
+              }`}
             >
-              <Plus size={18} className="flex-shrink-0" />
-              {!collapsed && <span>Book a Class</span>}
+              <Plus size={16} className="text-signal flex-shrink-0" />
+              {!collapsed && <span>Book a session</span>}
             </button>
           )}
 
           <button
-            onClick={onExportPDF}
-            className={`w-full flex items-center gap-2.5 rounded-xl text-[13px] font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60 transition-all cursor-pointer ${collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'
-              }`}
-            title={collapsed ? 'Export PDF' : undefined}
+            type="button"
+            onClick={onOpenAIModal}
+            title={collapsed ? 'Schedule assistant' : undefined}
+            className={`w-full flex items-center rounded-lg text-[14px] font-medium text-muted hover:text-ink hover:bg-elevated transition-colors cursor-pointer ${
+              collapsed ? 'justify-center h-9' : 'h-9 px-3 gap-3'
+            }`}
           >
-            <FileText size={18} className="flex-shrink-0" />
+            <Sparkles size={16} className="text-cobalt flex-shrink-0" />
+            {!collapsed && <span>Assistant</span>}
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportPDF}
+            title={collapsed ? 'Print or save PDF' : undefined}
+            className={`w-full flex items-center rounded-lg text-[14px] font-medium text-muted hover:text-ink hover:bg-elevated transition-colors cursor-pointer ${
+              collapsed ? 'justify-center h-9' : 'h-9 px-3 gap-3'
+            }`}
+          >
+            <FileText size={16} className="text-subtle flex-shrink-0" />
             {!collapsed && <span>Export PDF</span>}
           </button>
         </div>
       </div>
 
-      {/* Bottom Section */}
-      <div className="space-y-2">
-
-        {/* Theme Toggle Button */}
+      {/* Bottom */}
+      <div className={`border-t border-line py-3 space-y-2 ${collapsed ? 'px-2.5' : 'px-3'}`}>
         {onToggleTheme && (
           <button
             type="button"
             onClick={onToggleTheme}
-            className={`w-full flex items-center gap-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${theme === 'light'
-                ? 'bg-amber-500/15 text-amber-600 border border-amber-500/30'
-                : 'bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 hover:bg-indigo-500/20'
-              } ${collapsed ? 'justify-center p-2' : 'px-3 py-2'}`}
-            title={`Current Theme: ${theme === 'light' ? 'Cool Frost' : 'Obsidian Dark'}`}
+            className={`w-full flex items-center rounded-lg text-[13px] font-medium text-muted hover:text-ink hover:bg-elevated border border-line transition-colors cursor-pointer ${
+              collapsed ? 'justify-center h-9' : 'h-9 px-3 justify-between'
+            }`}
+            title={theme === 'dark' ? 'Switch to Reading Paper (light)' : 'Switch to Evening Slate (dark)'}
           >
-            {theme === 'light' ? (
-              <Sun size={16} className="text-amber-500 flex-shrink-0" />
-            ) : (
-              <Moon size={16} className="text-indigo-400 flex-shrink-0" />
-            )}
-            {!collapsed && (
-              <span className="truncate">{theme === 'light' ? 'Cool Frost' : 'Obsidian Dark'}</span>
-            )}
+            <span className="flex items-center gap-2.5">
+              {theme === 'dark' ? (
+                <Moon size={15} className="text-signal" />
+              ) : (
+                <Sun size={15} className="text-signal" />
+              )}
+              {!collapsed && (
+                <span>{theme === 'dark' ? 'Evening Slate' : 'Reading Paper'}</span>
+              )}
+            </span>
           </button>
-        )}
-
-        {!collapsed && (
-          <div className="p-2 rounded-xl bg-zinc-950/60 border border-white/[0.05] text-[11px] text-zinc-500 flex items-center justify-between">
-            <span>Toggle Sidebar</span>
-            <kbd className="px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded font-mono text-[9px]">Ctrl+B</kbd>
-          </div>
         )}
 
         {collapsed && (
           <button
-            onClick={() => setCollapsed(false)}
-            className="w-full flex items-center justify-center p-2 rounded-lg hover:bg-zinc-800 text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
+            type="button"
+            onClick={onToggleCollapse}
+            className="w-full h-9 flex items-center justify-center rounded-lg text-subtle hover:text-ink hover:bg-elevated transition-colors cursor-pointer"
+            title="Expand sidebar (Ctrl+B)"
+            aria-label="Expand sidebar"
           >
-            <ChevronRight size={16} />
+            <PanelLeftOpen size={15} />
           </button>
         )}
       </div>

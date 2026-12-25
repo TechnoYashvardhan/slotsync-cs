@@ -1,4 +1,4 @@
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 interface Props {
@@ -32,26 +32,34 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center space-y-4">
-            <div className="w-14 h-14 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-center mx-auto text-rose-600">
-              <AlertTriangle className="w-7 h-7" />
+        <div className="min-h-screen bg-canvas text-ink flex items-center justify-center p-6 drafting-grid">
+          <div className="max-w-md w-full hairline-panel rounded-xl p-8 space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-md bg-crimson/12 border border-crimson/30 flex items-center justify-center text-crimson">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="kicker">Runtime Fault</div>
+                <h2 className="font-display text-lg font-bold text-ink">
+                  Interface Interrupted
+                </h2>
+              </div>
             </div>
-            <h2 className="text-lg font-black text-slate-900">Application Error Encountered</h2>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              SlotSync caught an unexpected rendering issue. Your schedule data remains safe in local storage.
+            <p className="text-xs text-muted leading-relaxed">
+              An unexpected rendering error was caught. Your timetable data remains intact in browser storage.
             </p>
             {this.state.error && (
-              <div className="p-3 bg-slate-100 rounded-xl text-left text-[11px] font-mono text-slate-700 overflow-x-auto max-h-24">
+              <div className="p-3 bg-sunken border border-line rounded-md text-[11px] font-mono text-crimson overflow-x-auto max-h-28">
                 {this.state.error.message}
               </div>
             )}
             <button
+              type="button"
               onClick={this.handleReset}
-              className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-md bg-signal text-signal-ink font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer hover:brightness-110 transition"
             >
-              <RefreshCw className="w-4 h-4" />
-              <span>Reload Application</span>
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Reload Workspace</span>
             </button>
           </div>
         </div>

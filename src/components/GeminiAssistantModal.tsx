@@ -1,32 +1,23 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Sparkles,
   X,
   Send,
   Key,
-  Bot,
-  User,
   Copy,
   Check,
   Calendar,
   Clock,
-  MapPin,
   RefreshCw,
-  AlertCircle,
   ExternalLink,
-  ChevronRight,
-  ShieldCheck,
+  ArrowUpRight,
 } from 'lucide-react';
-import type { ScheduleRow, FreeSlot } from '../types/schedule';
+import type { FreeSlot, ScheduleRow } from '../types/schedule';
 import {
   askGeminiScheduler,
-  generateStudentNotice,
-  analyzeDepartmentSchedule,
   getGeminiApiKey,
   saveGeminiApiKey,
-  hasCustomApiKey,
-  fetchAvailableGeminiModels,
-  DEFAULT_FALLBACK_MODELS,
   ActionableSlotBooking,
 } from '../services/geminiService';
 import { minutesToReadable } from '../utils/timeUtils';
@@ -75,81 +66,81 @@ export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = ({
   onBookSlot,
 }) => {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [inputText, setInputText] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [showKeyConfig, setShowKeyConfig] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [showKey, setShowKey] = useState(false);
+  const [keyInput, setKeyInput] = useState('');
+  const [keySaved, setKeySaved] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  const presetPrompts: { label: string; query: string }[] = useMemo(() => {
+  const presets = useMemo(() => {
     const b1 = allBatches[0] || 'BCA 1st Sem';
-    const b2 = allBatches[1] || allBatches[0] || 'BCA 3rd Sem';
-    const v1 = allVenues[0] || 'Lab';
-    const t1 = allTeachers[0] || 'Faculty Member';
-
+    const b2 = allBatches[1] || b1;
+    const v1 = allVenues[0] || 'BCA LAB';
+    const t1 = allTeachers[0] || 'Faculty';
     return [
-      {
-        label: '⚡ Find joint free slot',
-        query: `Find the best conflict-free common slot for ${b1} and ${b2} today.`,
-      },
-      {
-        label: `🏫 When is ${v1} free?`,
-        query: `When is ${v1} completely free today for an extra session?`,
-      },
-      {
-        label: '📢 Draft student notice',
-        query: `Draft an official department circular for an upcoming session by ${t1} in ${v1}.`,
-      },
-      {
-        label: '📊 Audit timetable health',
-        query: 'Analyze the current timetable for bottleneck rooms, back-to-back faculty workload, and prime unused gaps.',
-      },
+      { label: 'Joint free slot', query: `Find the best conflict-free common slot for ${b1} and ${b2} on ${targetDate}.` },
+      { label: `${v1} availability`, query: `When is ${v1} completely free on ${targetDate}?` },
+      { label: 'Draft circular', query: `Draft an official student circular for an extra seminar by ${t1} in ${v1}.` },
+      { label: 'Audit schedule', query: 'Audit today’s timetable for room bottlenecks, faculty load, and prime gaps.' },
     ];
-  }, [allBatches, allVenues, allTeachers]);
+  }, [allBatches, allVenues, allTeachers, targetDate]);
 
   useEffect(() => {
-    if (isOpen) {
-      setApiKeyInput(getGeminiApiKey());
-      const b1 = allBatches[0] || 'BCA';
-      const v1 = allVenues[0] || 'Lab';
-      const t1 = allTeachers[0] || 'Faculty';
-
-      setMessages([
-        {
-          id: 'welcome',
-          sender: 'assistant',
-          text: `### 👋 Welcome to your Gemini Timetable Copilot!\n\nI have real-time awareness of your **${schedule.length} departmental classes**, faculty assignments, and conflict-free slots on **${targetDate || 'today'}**.\n\n* **Try asking:** *"Find a 1-hour free slot for ${b1}"* or *"When is ${v1} free?"*\n* **Automated Notice:** *"Draft an official circular for ${t1}'s session"*`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
-    }
-  }, [isOpen, targetDate, schedule.length, allBatches, allVenues, allTeachers]);
+    if (!isOpen) return;
+    setKeyInput(getGeminiApiKey());
+    setKeySaved(false);
+    setMessages([
+      {
+        id: 'welcome',
+        sender: 'assistant',
+        text: `**SlotSync Copilot ready.**\n\nIndexed **${schedule.length} lectures** across **${allBatches.length} cohorts**, **${allTeachers.length} faculty**, and **${allVenues.length} venues**. Active date: **${targetDate}**.\n\nAsk for free windows, conflict checks, circulars, or lab audits.`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
+  }, [isOpen, targetDate, schedule.length, allBatches.length, allTeachers.length, allVenues.length]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isLoading]);
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, loading]);
 
   if (!isOpen) return null;
 
-  const handleSendMessage = async (textToSend?: string) => {
-    const query = (textToSend || inputText).trim();
-    if (!query || isLoading) return;
+  const send = async (textOverride?: string) => {
+    const query = (textOverride ?? input).trim();
+    if (!query || loading) return;
 
     const userMsg: Message = {
-      id: `user-${Date.now()}`,
+      id: `u-${Date.now()}`,
       sender: 'user',
       text: query,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
+    // Include concise recent history so follow-up questions keep context
+    const recentHistory = messages
+      .slice(-4)
+      .map((m) => `${m.sender === 'user' ? 'User' : 'Assistant'}: ${m.text}`)
+      .join('\n');
+    const promptWithContext =
+      messages.length > 1 ? `Recent context:\n${recentHistory}\n\nLatest request: ${query}` : query;
+
     setMessages((prev) => [...prev, userMsg]);
-    setInputText('');
-    setIsLoading(true);
+    setInput('');
+    setLoading(true);
 
     try {
-      const response = await askGeminiScheduler(query, {
+      const res = await askGeminiScheduler(promptWithContext, {
         targetDate,
         selectedBatches,
         freeSlots,
@@ -158,309 +149,295 @@ export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = ({
         allVenues,
         allBatches,
       });
-
-      const aiMsg: Message = {
-        id: `ai-${Date.now()}`,
-        sender: 'assistant',
-        text: response.text,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        actionableBooking: response.actionableBooking,
-      };
-
-      setMessages((prev) => [...prev, aiMsg]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          sender: 'assistant',
+          text: res.text,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          actionableBooking: res.actionableBooking,
+        },
+      ]);
     } catch (err: any) {
-      const errorMsg: Message = {
-        id: `err-${Date.now()}`,
-        sender: 'assistant',
-        text: `⚠️ **Error connecting to Gemini:**\n${err.message || 'Please check your API key or network connection.'}`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, errorMsg]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `e-${Date.now()}`,
+          sender: 'assistant',
+          text: `**Connection error:** ${err.message || 'Check your API key or network.'}`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   };
 
-  const handleSaveKey = (e: React.FormEvent) => {
-    e.preventDefault();
-    saveGeminiApiKey(apiKeyInput.trim());
-    setShowKeyConfig(false);
-    alert('Gemini API key updated successfully!');
-  };
-
-  const handleCopy = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
-
-  const handleTriggerBooking = (booking: ActionableSlotBooking) => {
-    onClose();
-    onBookSlot({
-      date: booking.date || targetDate,
-      startMinutes: booking.startMinutes || 480,
-      endMinutes: booking.endMinutes || 540,
-      batch: booking.batch,
-      subject: booking.subject,
-      teacherName: booking.teacherName,
-      venue: booking.venue,
-      sessionTitle: booking.sessionTitle,
-    });
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-md">
-      <div className="relative w-full sm:max-w-2xl h-[100dvh] sm:h-[88vh] sm:max-h-[780px] bg-zinc-900 border-0 sm:border border-white/[0.08] rounded-none sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        
-        {/* Modal Header */}
-        <div className="px-5 sm:px-6 py-4 bg-zinc-900/95 border-b border-white/[0.08] flex items-center justify-between flex-shrink-0">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Gemini AI Copilot"
+      className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4"
+    >
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+      />
+
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 14 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+        className="relative w-full sm:max-w-2xl h-[100dvh] sm:h-[85vh] sm:max-h-[760px] bg-surface border-0 sm:border border-line-strong sm:rounded-xl shadow-float flex flex-col overflow-hidden"
+      >
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-line bg-elevated/60 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-violet-600 via-indigo-600 to-emerald-500 flex items-center justify-center shadow-lg shadow-violet-500/20 text-white flex-shrink-0">
-              <Sparkles className="w-5 h-5" />
+            <div className="w-8 h-8 rounded-md bg-cobalt/15 border border-cobalt/30 text-cobalt flex items-center justify-center">
+              <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-zinc-100 tracking-tight">
-                  Gemini SlotSync Copilot
-                </h3>
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-violet-500/15 text-violet-400 border border-violet-500/25">
-                  AI Active
+              <div className="font-display font-bold text-sm text-ink flex items-center gap-2">
+                Gemini Copilot
+                <span className="font-mono text-[9.5px] text-open border border-open/30 bg-open/10 px-1.5 py-0.5 rounded-xs">
+                  LIVE
                 </span>
               </div>
-              <p className="text-xs text-zinc-400 font-medium truncate max-w-[220px] sm:max-w-none">
-                Contextual Scheduling Assistant for CS Timetable Operations
-              </p>
+              <div className="font-mono text-[10px] text-subtle">
+                {targetDate} · {schedule.length} lectures indexed
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={() => setShowKeyConfig(!showKeyConfig)}
-              title="Configure Gemini API Key"
-              className={`p-2 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
-                showKeyConfig
-                  ? 'bg-violet-500/15 text-violet-400 border-violet-500/30'
-                  : 'bg-zinc-800/80 text-zinc-400 hover:text-zinc-200 border-white/[0.06]'
+              type="button"
+              onClick={() => setShowKey((p) => !p)}
+              className={`h-8 px-2.5 rounded-md border font-mono text-[10.5px] inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                showKey
+                  ? 'border-signal text-signal bg-signal/10'
+                  : 'border-line text-muted hover:text-ink'
               }`}
             >
-              <Key className="w-3.5 h-3.5 text-violet-400" />
-              <span className="hidden sm:inline">Key Settings</span>
+              <Key className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">API Key</span>
             </button>
-
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
+              className="p-2 rounded-md text-subtle hover:text-ink hover:bg-canvas cursor-pointer"
+              aria-label="Close copilot"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Optional Key Configuration Drawer */}
-        {showKeyConfig && (
-          <div className="p-4 bg-zinc-850 border-b border-white/[0.08] animate-in slide-in-from-top-2 duration-150 flex-shrink-0 space-y-3">
-            <form onSubmit={handleSaveKey} className="space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
-                  <Key className="w-3.5 h-3.5 text-violet-400" />
-                  Google Gemini API Key Configuration
-                </span>
-                <a
-                  href="https://aistudio.google.com/app/apikey"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[11px] font-semibold text-violet-400 hover:text-violet-300 flex items-center gap-1"
-                >
-                  <span>Get Free Key (Google AI Studio)</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+        {/* Key Config Drawer */}
+        <AnimatePresence>
+          {showKey && (
+            <motion.form
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveGeminiApiKey(keyInput);
+                setKeySaved(true);
+                setShowKey(false);
+              }}
+              className="border-b border-line bg-sunken overflow-hidden flex-shrink-0"
+            >
+              <div className="p-4 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-mono text-[10.5px] text-ink font-semibold uppercase tracking-wider">
+                    Gemini API Key (Stored Locally)
+                  </span>
+                  <a
+                    href="https://aistudio.google.com/app/apikey"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-[10.5px] text-cobalt hover:underline inline-flex items-center gap-1"
+                  >
+                    AI Studio <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    value={keyInput}
+                    onChange={(e) => setKeyInput(e.target.value)}
+                    placeholder="Paste key (AIzaSy... or AQ...)"
+                    className="flex-1 h-9 px-3 rounded-md bg-canvas border border-line font-mono text-xs text-ink focus:outline-none focus:border-signal"
+                  />
+                  <button
+                    type="submit"
+                    className="h-9 px-4 rounded-md bg-signal text-signal-ink text-xs font-semibold cursor-pointer hover:brightness-110"
+                  >
+                    Save
+                  </button>
+                </div>
+                <div className="font-mono text-[10px] text-subtle">
+                  Sent via x-goog-api-key header · Auto-discovers enabled models for your key.
+                </div>
               </div>
-              <div className="flex gap-2">
-                <input
-                  type="password"
-                  value={apiKeyInput}
-                  onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder="Paste your Gemini API key (AQ... or AIzaSy...)"
-                  className="flex-1 bg-zinc-800 border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-violet-500/30"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold shadow-sm cursor-pointer transition whitespace-nowrap"
-                >
-                  Save Key
-                </button>
-              </div>
+            </motion.form>
+          )}
+        </AnimatePresence>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 pt-1">
-                <span>✓ Fully compatible with new <code>AQ.</code> and legacy <code>AIzaSy</code> keys.</span>
-                <span className="font-mono text-zinc-500 text-[10px]">Auto-detects active models</span>
-              </div>
-            </form>
+        {keySaved && (
+          <div className="px-5 py-1.5 bg-open/10 border-b border-open/20 font-mono text-[10.5px] text-open">
+            API key saved to local browser storage.
           </div>
         )}
 
-        {/* Messages Feed */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-zinc-950/60">
-          {messages.map((msg) => (
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-canvas/50">
+          {messages.map((m) => (
             <div
-              key={msg.id}
-              className={`flex gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+              key={m.id}
+              className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
             >
-              {msg.sender === 'assistant' && (
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm mt-0.5">
-                  <Bot className="w-4 h-4" />
-                </div>
-              )}
-
               <div
-                className={`max-w-[90%] sm:max-w-[85%] rounded-2xl p-4 text-xs shadow-sm ${
-                  msg.sender === 'user'
-                    ? 'bg-indigo-600 text-white rounded-br-none shadow-lg shadow-indigo-600/10'
-                    : 'bg-zinc-900/90 text-zinc-200 border border-white/[0.08] rounded-bl-none'
+                className={`max-w-[88%] rounded-lg p-4 text-xs space-y-2 ${
+                  m.sender === 'user'
+                    ? 'bg-ink text-canvas font-medium'
+                    : 'bg-surface border border-line text-ink'
                 }`}
               >
-                {/* Message Header */}
-                <div className="flex items-center justify-between gap-4 mb-2 pb-1 border-b border-white/[0.06] opacity-75">
-                  <span className="font-bold text-[10px] uppercase tracking-wider">
-                    {msg.sender === 'user' ? 'You' : 'Gemini Copilot'}
-                  </span>
+                <div
+                  className={`flex items-center justify-between gap-4 font-mono text-[9.5px] uppercase tracking-wider pb-1.5 border-b ${
+                    m.sender === 'user' ? 'border-canvas/15 text-canvas/70' : 'border-line text-subtle'
+                  }`}
+                >
+                  <span>{m.sender === 'user' ? 'You' : 'Copilot'}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-zinc-400">{msg.timestamp}</span>
-                    {msg.sender === 'assistant' && (
+                    <span>{m.timestamp}</span>
+                    {m.sender === 'assistant' && (
                       <button
-                        onClick={() => handleCopy(msg.id, msg.text)}
-                        title="Copy text"
-                        className="hover:opacity-100 opacity-60 transition cursor-pointer p-1"
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(m.text);
+                          setCopiedId(m.id);
+                          setTimeout(() => setCopiedId(null), 1600);
+                        }}
+                        className="hover:text-ink cursor-pointer"
+                        aria-label="Copy response"
                       >
-                        {copiedId === msg.id ? (
-                          <Check className="w-3 h-3 text-emerald-400" />
+                        {copiedId === m.id ? (
+                          <Check className="w-3 h-3 text-open" />
                         ) : (
-                          <Copy className="w-3 h-3 text-zinc-400" />
+                          <Copy className="w-3 h-3" />
                         )}
                       </button>
                     )}
                   </div>
                 </div>
 
-                {/* Message Content */}
-                {msg.sender === 'assistant' ? (
-                  <MarkdownView content={msg.text} />
+                {m.sender === 'assistant' ? (
+                  <MarkdownView content={m.text} />
                 ) : (
-                  <div className="whitespace-pre-wrap leading-relaxed font-sans font-medium text-white">
-                    {msg.text}
-                  </div>
+                  <div className="whitespace-pre-wrap leading-relaxed">{m.text}</div>
                 )}
 
-                {/* Actionable Booking Card */}
-                {msg.actionableBooking && (
-                  <div className="mt-3.5 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-zinc-200 space-y-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Recommended Slot Reservation</span>
+                {m.actionableBooking && (
+                  <div className="mt-3 p-3.5 rounded-md border border-open/30 bg-open/[0.08] space-y-2.5">
+                    <div className="font-mono text-[10px] font-bold text-open uppercase tracking-wider">
+                      Suggested Reservation
                     </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-300">
-                      <div className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3 text-indigo-400" />
-                        <span>{msg.actionableBooking.date}</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-emerald-400" />
-                        <span>
-                          {minutesToReadable(msg.actionableBooking.startMinutes)} –{' '}
-                          {minutesToReadable(msg.actionableBooking.endMinutes)}
-                        </span>
-                      </div>
-                      {msg.actionableBooking.batch && (
-                        <div className="col-span-2 font-semibold text-indigo-400">
-                          Batch: {msg.actionableBooking.batch}
-                        </div>
-                      )}
+                    <div className="flex flex-wrap gap-3 font-mono text-[11px] text-ink">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-subtle" />
+                        {m.actionableBooking.date}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-open" />
+                        {minutesToReadable(m.actionableBooking.startMinutes)} –{' '}
+                        {minutesToReadable(m.actionableBooking.endMinutes)}
+                      </span>
                     </div>
-
                     <button
                       type="button"
-                      onClick={() => handleTriggerBooking(msg.actionableBooking!)}
-                      className="w-full mt-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 cursor-pointer transition active:scale-98"
+                      onClick={() => {
+                        const b = m.actionableBooking!;
+                        onClose();
+                        onBookSlot({
+                          date: b.date || targetDate,
+                          startMinutes: b.startMinutes || 480,
+                          endMinutes: b.endMinutes || 540,
+                          batch: b.batch,
+                          subject: b.subject,
+                          teacherName: b.teacherName,
+                          venue: b.venue,
+                          sessionTitle: b.sessionTitle,
+                        });
+                      }}
+                      className="w-full h-8 rounded-sm bg-open text-white text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer hover:brightness-110"
                     >
-                      <span>Open Booking Modal for this Slot</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
+                      Open in Reservation Desk <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 )}
               </div>
-
-              {msg.sender === 'user' && (
-                <div className="w-8 h-8 rounded-xl bg-zinc-800 text-zinc-200 border border-white/[0.08] flex items-center justify-center flex-shrink-0 shadow-sm mt-0.5">
-                  <User className="w-4 h-4" />
-                </div>
-              )}
             </div>
           ))}
 
-          {isLoading && (
-            <div className="flex gap-3 justify-start">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
-                <Bot className="w-4 h-4 animate-spin" />
-              </div>
-              <div className="bg-zinc-900 border border-white/[0.08] rounded-2xl rounded-bl-none p-4 text-xs text-zinc-400 shadow-sm flex items-center gap-2">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-                <span>Gemini is analyzing timetable and checking constraints...</span>
-              </div>
+          {loading && (
+            <div className="flex items-center gap-2 font-mono text-[11px] text-muted px-2">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-signal" />
+              Analyzing schedule constraints...
             </div>
           )}
-
-          <div ref={messagesEndRef} />
+          <div ref={endRef} />
         </div>
 
-        {/* Quick Suggestion Prompt Chips */}
-        <div className="px-4 py-2.5 bg-zinc-900/90 border-t border-white/[0.06] overflow-x-auto flex gap-2 no-scrollbar">
-          {presetPrompts.map((p, idx) => (
+        {/* Preset Chips */}
+        <div className="px-4 py-2.5 border-t border-line bg-elevated/40 flex gap-2 overflow-x-auto no-scrollbar flex-shrink-0">
+          {presets.map((p) => (
             <button
-              key={idx}
+              key={p.label}
               type="button"
-              onClick={() => handleSendMessage(p.query)}
-              disabled={isLoading}
-              className="text-[11px] font-semibold text-zinc-300 hover:text-indigo-400 bg-zinc-800/80 hover:bg-zinc-750 border border-white/[0.06] hover:border-indigo-500/30 px-3 py-1.5 rounded-xl whitespace-nowrap transition cursor-pointer disabled:opacity-50"
+              disabled={loading}
+              onClick={() => send(p.query)}
+              className="h-7 px-3 rounded-sm border border-line bg-surface hover:border-signal text-[11px] font-mono text-muted hover:text-ink whitespace-nowrap cursor-pointer transition-colors disabled:opacity-50"
             >
               {p.label}
             </button>
           ))}
         </div>
 
-        {/* Input Bar */}
-        <div className="p-3 sm:p-4 bg-zinc-900 border-t border-white/[0.08] flex-shrink-0">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSendMessage();
-            }}
-            className="flex items-center gap-2"
+        {/* Composer */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+          className="p-3.5 border-t border-line bg-surface flex items-center gap-2 flex-shrink-0"
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            disabled={loading}
+            placeholder="Ask about free slots, labs, conflicts, or circulars..."
+            className="flex-1 h-10 px-3.5 rounded-md bg-sunken border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-signal disabled:opacity-50"
+          />
+          <button
+            type="submit"
+            disabled={!input.trim() || loading}
+            className={`h-10 px-4 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+              !input.trim() || loading
+                ? 'bg-elevated text-subtle border border-line cursor-not-allowed'
+                : 'bg-signal text-signal-ink hover:brightness-110'
+            }`}
           >
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder={`Ask Gemini (e.g. Find 1-hr slot for ${allBatches[0] || 'BCA'}, or When is ${allVenues[0] || 'lab'} free?)...`}
-              disabled={isLoading}
-              className="flex-1 bg-zinc-800/70 border border-white/[0.08] rounded-xl px-4 py-2.5 sm:py-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-500/40 transition-all font-medium disabled:opacity-50"
-            />
-            <button
-              type="submit"
-              disabled={!inputText.trim() || isLoading}
-              className={`px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs font-bold flex items-center gap-1.5 sm:gap-2 shadow-md transition cursor-pointer flex-shrink-0 ${
-                !inputText.trim() || isLoading
-                  ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed border border-white/[0.04]'
-                  : 'bg-gradient-to-r from-violet-600 via-indigo-600 to-emerald-600 hover:from-violet-500 hover:to-emerald-500 text-white shadow-lg shadow-violet-600/20 active:scale-98'
-              }`}
-            >
-              <span>Ask</span>
-              <Send className="w-3.5 h-3.5" />
-            </button>
-          </form>
-        </div>
-
-      </div>
+            Send <Send className="w-3.5 h-3.5" />
+          </button>
+        </form>
+      </motion.div>
     </div>
   );
 };

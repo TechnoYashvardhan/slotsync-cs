@@ -1,8 +1,20 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
+import {
+  X,
+  Calendar,
+  Clock,
+  User,
+  MapPin,
+  AlertTriangle,
+  ShieldCheck,
+  Repeat,
+  BookOpen,
+  AlertCircle,
+} from 'lucide-react';
 import type { ScheduleRow } from '../types/schedule';
 import {
-  minutesToHHMM,
   minutesToReadable,
   formatTimeRangeToCSV,
   formatDuration,
@@ -21,18 +33,6 @@ import {
   getAvailableTeachers,
   getAvailableVenues,
 } from '../utils/conflictChecker';
-import {
-  X,
-  Calendar,
-  Clock,
-  User,
-  MapPin,
-  AlertTriangle,
-  Sparkles,
-  BookOpen,
-  ShieldCheck,
-  Repeat,
-} from 'lucide-react';
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -86,8 +86,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [startMinutes, setStartMinutes] = useState(initialStartMinutes || 480);
   const [endMinutes, setEndMinutes] = useState(initialEndMinutes || 540);
   const [sessionTitle, setSessionTitle] = useState(initialSessionTitle || '');
-  const [subject, setSubject] = useState(initialSubject || (availableSubjects.length > 0 ? availableSubjects[0] : ''));
-  const [sessionType, setSessionType] = useState<typeof SESSION_TYPES[number]>('Guest Lecture');
+  const [subject, setSubject] = useState(
+    initialSubject || (availableSubjects[0] ?? '')
+  );
+  const [sessionType, setSessionType] = useState<(typeof SESSION_TYPES)[number]>(
+    'Guest Lecture'
+  );
   const [selectedBatches, setSelectedBatches] = useState<string[]>(
     initialBatches && initialBatches.length > 0
       ? initialBatches
@@ -95,106 +99,85 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       ? [initialBatch]
       : availableBatches.slice(0, 1)
   );
-  const [teacherName, setTeacherName] = useState('');
-  const [isCustomTeacher, setIsCustomTeacher] = useState(false);
-  const [customTeacher, setCustomTeacher] = useState('');
 
-  const [venue, setVenue] = useState('');
-  const [isCustomVenue, setIsCustomVenue] = useState(false);
-  const [customVenue, setCustomVenue] = useState('');
+  const [isCustomTeacher, setIsCustomTeacher] = useState(() =>
+    Boolean(initialTeacherName && !availableTeachers.includes(initialTeacherName))
+  );
+  const [teacherName, setTeacherName] = useState(() => {
+    if (initialTeacherName && availableTeachers.includes(initialTeacherName)) {
+      return initialTeacherName;
+    }
+    const free = getAvailableTeachers(
+      schedule,
+      availableTeachers,
+      initialDate,
+      initialStartMinutes,
+      initialEndMinutes
+    ).available;
+    return free[0] || availableTeachers[0] || '';
+  });
+  const [customTeacher, setCustomTeacher] = useState(
+    initialTeacherName && !availableTeachers.includes(initialTeacherName)
+      ? initialTeacherName
+      : ''
+  );
+
+  const [isCustomVenue, setIsCustomVenue] = useState(() =>
+    Boolean(initialVenue && !availableVenues.includes(initialVenue))
+  );
+  const [venue, setVenue] = useState(() => {
+    if (initialVenue && availableVenues.includes(initialVenue)) return initialVenue;
+    const free = getAvailableVenues(
+      schedule,
+      availableVenues,
+      initialDate,
+      initialStartMinutes,
+      initialEndMinutes
+    ).available;
+    return free[0] || availableVenues[0] || '';
+  });
+  const [customVenue, setCustomVenue] = useState(
+    initialVenue && !availableVenues.includes(initialVenue) ? initialVenue : ''
+  );
 
   const [recurrenceType, setRecurrenceType] = useState<'once' | 'weekly'>('once');
-  const [repeatWeeks, setRepeatWeeks] = useState<number>(4);
-
+  const [repeatWeeks, setRepeatWeeks] = useState(4);
   const [forceBook, setForceBook] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setDate(initialDate);
-      setStartMinutes(initialStartMinutes || 480);
-      setEndMinutes(initialEndMinutes || 540);
-      setSelectedBatches(
-        initialBatches && initialBatches.length > 0
-          ? initialBatches
-          : initialBatch
-          ? [initialBatch]
-          : availableBatches.slice(0, 1)
-      );
-      setSessionTitle(initialSessionTitle || '');
-      setSubject(initialSubject || (availableSubjects.length > 0 ? availableSubjects[0] : ''));
-      setForceBook(false);
-      setRecurrenceType('once');
-      setRepeatWeeks(4);
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
-      if (initialTeacherName) {
-        if (availableTeachers.includes(initialTeacherName)) {
-          setTeacherName(initialTeacherName);
-          setIsCustomTeacher(false);
-          setCustomTeacher('');
-        } else {
-          setIsCustomTeacher(true);
-          setCustomTeacher(initialTeacherName);
-        }
-      } else {
-        setIsCustomTeacher(false);
-        setCustomTeacher('');
-        const teachers = getAvailableTeachers(
-          schedule,
-          availableTeachers,
-          initialDate,
-          initialStartMinutes,
-          initialEndMinutes
-        );
-        if (teachers.available.length > 0) {
-          setTeacherName(teachers.available[0]);
-        } else if (availableTeachers.length > 0) {
-          setTeacherName(availableTeachers[0]);
-        }
-      }
-
-      if (initialVenue) {
-        if (availableVenues.includes(initialVenue)) {
-          setVenue(initialVenue);
-          setIsCustomVenue(false);
-          setCustomVenue('');
-        } else {
-          setIsCustomVenue(true);
-          setCustomVenue(initialVenue);
-        }
-      } else {
-        setIsCustomVenue(false);
-        setCustomVenue('');
-        const venues = getAvailableVenues(
-          schedule,
-          availableVenues,
-          initialDate,
-          initialStartMinutes,
-          initialEndMinutes
-        );
-        if (venues.available.length > 0) {
-          setVenue(venues.available[0]);
-        } else if (availableVenues.length > 0) {
-          setVenue(availableVenues[0]);
-        }
-      }
-    }
-  }, [isOpen, initialDate, initialStartMinutes, initialEndMinutes, initialBatch, initialBatches, initialSubject, initialTeacherName, initialVenue, initialSessionTitle]);
-
-  const effectiveTeacher = isCustomTeacher ? (customTeacher.trim() || 'Guest Speaker') : teacherName;
-  const effectiveVenue = isCustomVenue ? (customVenue.trim() || 'Custom Venue') : venue;
+  const effectiveTeacher = isCustomTeacher ? customTeacher.trim() : teacherName;
+  const effectiveVenue = isCustomVenue ? customVenue.trim() : venue;
 
   const recurringDates = useMemo(() => {
     if (recurrenceType !== 'weekly') return [date];
-    const dates: string[] = [];
-    for (let i = 0; i < repeatWeeks; i++) {
-      dates.push(addWeeksToDDMMYYYY(date, i));
-    }
-    return dates;
+    return Array.from({ length: repeatWeeks }, (_, i) => addWeeksToDDMMYYYY(date, i));
   }, [date, recurrenceType, repeatWeeks]);
+
+  const conflictResult = useMemo(
+    () =>
+      checkBookingConflicts(schedule, {
+        date,
+        startMinutes,
+        endMinutes,
+        teacherName: effectiveTeacher,
+        venue: effectiveVenue,
+        courseSems: selectedBatches,
+      }),
+    [schedule, date, startMinutes, endMinutes, effectiveTeacher, effectiveVenue, selectedBatches]
+  );
 
   const multiWeekConflicts = useMemo(() => {
     if (recurrenceType !== 'weekly') return [];
-    const clashes: { date: string; weekNum: number; conflicts: string[] }[] = [];
+    const list: { date: string; weekNum: number; descriptions: string[] }[] = [];
     recurringDates.slice(1).forEach((recDate, idx) => {
       const res = checkBookingConflicts(schedule, {
         date: recDate,
@@ -205,67 +188,45 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         courseSems: selectedBatches,
       });
       if (res.hasConflict) {
-        clashes.push({
+        list.push({
           date: recDate,
           weekNum: idx + 2,
-          conflicts: res.conflicts.map((c) => c.description),
+          descriptions: res.conflicts.map((c) => c.description),
         });
       }
     });
-    return clashes;
+    return list;
   }, [recurringDates, recurrenceType, schedule, startMinutes, endMinutes, effectiveTeacher, effectiveVenue, selectedBatches]);
 
-  const conflictResult = useMemo(() => {
-    return checkBookingConflicts(schedule, {
-      date,
-      startMinutes,
-      endMinutes,
-      teacherName: effectiveTeacher,
-      venue: effectiveVenue,
-      courseSems: selectedBatches,
-    });
-  }, [schedule, date, startMinutes, endMinutes, effectiveTeacher, effectiveVenue, selectedBatches]);
+  const { available: freeTeachers, busy: busyTeachers } = useMemo(
+    () => getAvailableTeachers(schedule, availableTeachers, date, startMinutes, endMinutes),
+    [schedule, availableTeachers, date, startMinutes, endMinutes]
+  );
 
-  const { available: freeTeachers, busy: busyTeachers } = useMemo(() => {
-    return getAvailableTeachers(
-      schedule,
-      availableTeachers,
-      date,
-      startMinutes,
-      endMinutes
-    );
-  }, [schedule, availableTeachers, date, startMinutes, endMinutes]);
+  const { available: freeVenues, busy: busyVenues } = useMemo(
+    () => getAvailableVenues(schedule, availableVenues, date, startMinutes, endMinutes),
+    [schedule, availableVenues, date, startMinutes, endMinutes]
+  );
 
-  const { available: freeVenues, busy: busyVenues } = useMemo(() => {
-    return getAvailableVenues(
-      schedule,
-      availableVenues,
-      date,
-      startMinutes,
-      endMinutes
-    );
-  }, [schedule, availableVenues, date, startMinutes, endMinutes]);
-
-  // Auto-switch to an available free teacher/venue if current selection is occupied at the new time
-  useEffect(() => {
-    if (!isOpen) return;
-    if (!isCustomTeacher && freeTeachers.length > 0 && !freeTeachers.includes(teacherName)) {
-      setTeacherName(freeTeachers[0]);
+  const timeStepOptions = useMemo(() => {
+    const list: { minutes: number; label: string }[] = [];
+    const seen = new Set<number>();
+    for (let m = DEPT_START_MINUTES; m <= DEPT_END_MINUTES; m += 5) {
+      list.push({ minutes: m, label: minutesToReadable(m) });
+      seen.add(m);
     }
-  }, [isOpen, isCustomTeacher, freeTeachers, teacherName]);
+    if (!seen.has(startMinutes)) list.push({ minutes: startMinutes, label: minutesToReadable(startMinutes) });
+    if (!seen.has(endMinutes)) list.push({ minutes: endMinutes, label: minutesToReadable(endMinutes) });
+    return list.sort((a, b) => a.minutes - b.minutes);
+  }, [startMinutes, endMinutes]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    if (!isCustomVenue && freeVenues.length > 0 && !freeVenues.includes(venue)) {
-      setVenue(freeVenues[0]);
-    }
-  }, [isOpen, isCustomVenue, freeVenues, venue]);
+  if (!isOpen) return null;
 
-  const hasMultiWeekConflict = recurrenceType === 'weekly' && multiWeekConflicts.length > 0;
-  const hasAnyConflict = conflictResult.hasConflict || hasMultiWeekConflict;
-  const isBlocked = (hasAnyConflict && !forceBook) || overlapsLunchBreak(startMinutes, endMinutes);
+  const isLunch = overlapsLunchBreak(startMinutes, endMinutes);
+  const hasAnyConflict = conflictResult.hasConflict || multiWeekConflicts.length > 0;
+  const isBlocked = (hasAnyConflict && !forceBook) || isLunch;
 
-  const handleToggleBatch = (b: string) => {
+  const toggleBatch = (b: string) => {
     if (selectedBatches.includes(b)) {
       if (selectedBatches.length > 1) {
         setSelectedBatches(selectedBatches.filter((x) => x !== b));
@@ -277,34 +238,31 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
 
+    if (!subject.trim()) {
+      setFormError('Subject name is required.');
+      return;
+    }
     if (isCustomTeacher && !customTeacher.trim()) {
-      alert('Please enter a name for the guest speaker or custom faculty.');
+      setFormError('Enter a name for the guest speaker / faculty.');
       return;
     }
-
     if (isCustomVenue && !customVenue.trim()) {
-      alert('Please enter a venue or room location.');
+      setFormError('Enter a custom venue or lab location.');
       return;
     }
-
-    if (overlapsLunchBreak(startMinutes, endMinutes)) {
-      alert(`Cannot schedule session: overlaps mandatory Department Lunch Break (${LUNCH_BREAK_LABEL}). Please select a time before 10:30 AM or after 11:45 AM.`);
+    if (isLunch) {
+      setFormError(`Overlaps mandatory lunch recess (${LUNCH_BREAK_LABEL}). Adjust start/end time.`);
       return;
     }
-
-    if (conflictResult.hasConflict && !forceBook) {
-      alert(`Cannot schedule session: ${conflictResult.conflicts.length} conflict(s) detected. Please select an available faculty/venue or check 'Admin override'.`);
-      return;
-    }
-
-    if (recurrenceType === 'weekly' && multiWeekConflicts.length > 0 && !forceBook) {
-      alert('Cannot schedule recurring session: conflicts detected in future weeks. Resolve conflicts or enable admin override.');
+    if (hasAnyConflict && !forceBook) {
+      setFormError('Conflicts detected. Resolve them or enable admin override below.');
       return;
     }
 
     const formattedTime = formatTimeRangeToCSV(startMinutes, endMinutes);
-    const finalSessionTitle = sessionTitle.trim() || `${subject.trim() || 'Core CS'} (${sessionType})`;
+    const finalTitle = sessionTitle.trim() || `${subject.trim()} (${sessionType})`;
     const newRows: ScheduleRow[] = [];
 
     recurringDates.forEach((d, wIdx) => {
@@ -314,367 +272,259 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           date: d,
           time: formattedTime,
           courseSem: batch,
-          subject: subject.trim() || 'Core CS Lecture',
-          teacherName: effectiveTeacher,
-          venue: effectiveVenue,
+          subject: subject.trim(),
+          teacherName: effectiveTeacher || 'TBD',
+          venue: effectiveVenue || 'TBD',
           startMinutes,
           endMinutes,
           sessionType,
-          sessionTitle:
-            recurrenceType === 'weekly'
-              ? `${finalSessionTitle} (Wk ${wIdx + 1})`
-              : finalSessionTitle,
+          sessionTitle: recurrenceType === 'weekly' ? `${finalTitle} (Wk ${wIdx + 1})` : finalTitle,
         });
       });
     });
 
     onConfirmBooking(newRows);
-
     confetti({
-      particleCount: 90,
-      spread: 70,
+      particleCount: 70,
+      spread: 65,
       origin: { y: 0.6 },
-      colors: ['#00F5A0', '#8B5CF6', '#38BDF8', '#FF4757'],
+      colors: ['#FF5429', '#34D399', '#60A5FA', '#F4F3EF'],
     });
-
     onClose();
   };
 
-  const safeToHtmlDate = (dStr: string): string => {
-    if (!dStr) return '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return dStr;
-    const parts = dStr.split('-');
-    if (parts.length === 3) {
-      if (parts[2].length === 4) return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-      if (parts[0].length === 4) return dStr;
-    }
-    return dStr;
-  };
-
-  const safeToDDMMYYYY = (dStr: string): string => {
-    if (!dStr) return '';
-    if (/^\d{2}-\d{2}-\d{4}$/.test(dStr)) return dStr;
-    const parts = dStr.split('-');
-    if (parts.length === 3) {
-      if (parts[0].length === 4) return `${parts[2].padStart(2, '0')}-${parts[1].padStart(2, '0')}-${parts[0]}`;
-      if (parts[2].length === 4) return dStr;
-    }
-    return dStr;
-  };
-
-  const timeStepOptions = useMemo(() => {
-    const list: { minutes: number; label: string }[] = [];
-    const seen = new Set<number>();
-
-    // 5-minute intervals cover every timetable period (08:15, 08:20, 09:15, 09:20, 10:20, 10:30, 11:45, 12:45, 12:50, 01:50, etc.)
-    for (let m = DEPT_START_MINUTES; m <= DEPT_END_MINUTES; m += 5) {
-      list.push({ minutes: m, label: minutesToReadable(m) });
-      seen.add(m);
-    }
-
-    if (startMinutes !== undefined && !seen.has(startMinutes)) {
-      list.push({ minutes: startMinutes, label: minutesToReadable(startMinutes) });
-      seen.add(startMinutes);
-    }
-    if (endMinutes !== undefined && !seen.has(endMinutes)) {
-      list.push({ minutes: endMinutes, label: minutesToReadable(endMinutes) });
-      seen.add(endMinutes);
-    }
-
-    list.sort((a, b) => a.minutes - b.minutes);
-    return list;
-  }, [startMinutes, endMinutes]);
-
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-zinc-900 border border-white/[0.08] rounded-3xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
-        
-        {/* Header - Obsidian Aurora Dark Mode */}
-        <div className="px-6 py-5 bg-zinc-900/90 border-b border-white/[0.08] flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-sm">
-              <Sparkles className="w-5 h-5 text-emerald-400" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-zinc-100">Reserve Session in Slot</h3>
-              <p className="text-xs text-zinc-400 font-medium">
-                Automatic faculty & venue double-booking verification
-              </p>
-            </div>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Reserve session"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+      />
+
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 14 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+        className="relative w-full max-w-2xl rounded-xl bg-surface border border-line-strong shadow-float overflow-hidden my-6"
+      >
+        {/* Header */}
+        <div className="px-6 py-5 border-b border-line flex items-center justify-between bg-elevated/60">
+          <div>
+            <h2 className="font-display font-medium text-xl text-ink">
+              Book a session
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              Teacher, lab, and batch clashes are checked automatically.
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
+            className="p-2 rounded-md text-subtle hover:text-ink hover:bg-canvas transition-colors cursor-pointer"
+            aria-label="Close booking dialog"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-
-          {/* Auto-Filled Slot Confirmation Banner */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-indigo-400 flex-shrink-0" />
-              <span className="font-semibold text-zinc-300">
-                Selected Slot:
+        <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+          {/* Selected Slot Readout */}
+          <div className="px-4 py-3 rounded-lg bg-sunken border border-line flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <div className="flex items-center gap-2 text-ink font-semibold tabular">
+              <Clock className="w-3.5 h-3.5 text-open" />
+              <span>
+                {minutesToReadable(startMinutes)} → {minutesToReadable(endMinutes)}
               </span>
-              <span className="font-mono font-bold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30">
-                {minutesToReadable(startMinutes)} → {minutesToReadable(endMinutes)} ({formatDuration(endMinutes - startMinutes)})
-              </span>
+              <span className="text-open">({formatDuration(endMinutes - startMinutes)})</span>
             </div>
-            <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
-              <span>{formatFriendlyDate(date)}</span>
-              <span>•</span>
-              <span className="text-sky-400 font-semibold bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20">
-                5m Transit Gap Active
-              </span>
-            </div>
+            <span className="text-subtle">{formatFriendlyDate(date)} · 5m buffer active</span>
           </div>
-          
-          {/* Row 1: Subject, Session Title & Category */}
+
+          {formError && (
+            <div className="px-4 py-2.5 rounded-md border border-crimson/30 bg-crimson/10 text-crimson text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              {formError}
+            </div>
+          )}
+
+          {/* Row 1: Subject / Topic / Type */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
-                Subject / Course <span className="text-rose-400">*</span>
+              <label className="kicker flex items-center gap-1">
+                <BookOpen className="w-3 h-3 text-signal" /> Subject *
               </label>
               <input
                 type="text"
                 required
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="e.g. Operating Systems / JAVA"
-                list="available-subjects-list"
-                className="w-full bg-zinc-800/70 border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/40 transition-all font-medium"
+                list="booking-subjects"
+                placeholder="e.g. Operating Systems"
+                className="w-full h-10 px-3 rounded-md bg-sunken border border-line text-xs text-ink focus:outline-none focus:border-signal"
               />
-              {availableSubjects.length > 0 && (
-                <datalist id="available-subjects-list">
-                  {availableSubjects.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
-              )}
+              <datalist id="booking-subjects">
+                {availableSubjects.map((s) => <option key={s} value={s} />)}
+              </datalist>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
-                Topic / Details <span className="text-zinc-500 font-normal">(Optional)</span>
-              </label>
+              <label className="kicker">Topic (Optional)</label>
               <input
                 type="text"
                 value={sessionTitle}
                 onChange={(e) => setSessionTitle(e.target.value)}
-                placeholder="e.g. Core Lecture / Lab"
-                className="w-full bg-zinc-800/70 border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500/40 transition-all font-medium"
+                placeholder="e.g. Lab Assessment"
+                className="w-full h-10 px-3 rounded-md bg-sunken border border-line text-xs text-ink focus:outline-none focus:border-signal"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-zinc-300">Category</label>
+              <label className="kicker">Category</label>
               <select
                 value={sessionType}
-                onChange={(e) => setSessionType(e.target.value as any)}
-                className="w-full bg-zinc-800/70 border border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/40 cursor-pointer font-semibold transition-all"
+                onChange={(e) => setSessionType(e.target.value as (typeof SESSION_TYPES)[number])}
+                className="w-full h-10 px-3 rounded-md bg-sunken border border-line text-xs text-ink focus:outline-none focus:border-signal cursor-pointer"
               >
-                {SESSION_TYPES.map((type) => (
-                  <option key={type} value={type} className="bg-zinc-800 text-zinc-100">{type}</option>
-                ))}
+                {SESSION_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
           </div>
 
-          {/* Row 2: Date & Time Window */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 rounded-2xl bg-zinc-800/50 border border-white/[0.06]">
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-zinc-400 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-                  Date
-                </label>
-                <span className="text-[10px] font-mono text-indigo-400">
-                  {formatFriendlyDate(date)}
-                </span>
-              </div>
+          {/* Row 2: Date & Time */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 rounded-lg bg-elevated/60 border border-line">
+            <div className="space-y-1.5">
+              <label className="kicker flex items-center gap-1">
+                <Calendar className="w-3 h-3 text-signal" /> Date
+              </label>
               <input
                 type="date"
-                value={safeToHtmlDate(date)}
+                value={ddmmYYYYToHtmlDate(date)}
                 onChange={(e) => {
-                  if (e.target.value) {
-                    setDate(safeToDDMMYYYY(e.target.value));
-                  }
+                  const next = htmlDateToDDMMYYYY(e.target.value);
+                  if (next) setDate(next);
                 }}
-                className="w-full bg-zinc-900 border border-white/[0.08] rounded-xl px-3 py-2 text-xs font-mono font-medium text-zinc-100 focus:outline-none focus:border-indigo-500/40 cursor-pointer"
+                className="w-full h-9 px-2.5 rounded-md bg-canvas border border-line font-mono text-xs text-ink focus:outline-none focus:border-signal cursor-pointer"
               />
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-zinc-400 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                Start Time
-              </label>
+            <div className="space-y-1.5">
+              <label className="kicker">Start</label>
               <select
                 value={startMinutes}
                 onChange={(e) => {
                   const val = Number(e.target.value);
                   setStartMinutes(val);
-                  if (val >= endMinutes) {
-                    setEndMinutes(Math.min(DEPT_END_MINUTES, val + 60));
-                  }
+                  if (val >= endMinutes) setEndMinutes(Math.min(DEPT_END_MINUTES, val + 60));
                 }}
-                className="w-full bg-zinc-900 border border-white/[0.08] rounded-xl px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-emerald-500/40 cursor-pointer font-medium"
+                className="w-full h-9 px-2.5 rounded-md bg-canvas border border-line font-mono text-xs text-ink focus:outline-none focus:border-signal cursor-pointer"
               >
-                {timeStepOptions.filter((t) => t.minutes < DEPT_END_MINUTES).map((t) => (
-                  <option key={t.minutes} value={t.minutes} className="bg-zinc-800 text-zinc-100">{t.label} ({minutesToHHMM(t.minutes)})</option>
-                ))}
+                {timeStepOptions
+                  .filter((t) => t.minutes < DEPT_END_MINUTES)
+                  .map((t) => (
+                    <option key={t.minutes} value={t.minutes}>{t.label}</option>
+                  ))}
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-zinc-400 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-sky-400" />
-                End Time
-              </label>
+            <div className="space-y-1.5">
+              <label className="kicker">End</label>
               <select
                 value={endMinutes}
                 onChange={(e) => {
                   const val = Number(e.target.value);
                   setEndMinutes(val);
-                  if (val <= startMinutes) {
-                    setStartMinutes(Math.max(DEPT_START_MINUTES, val - 60));
-                  }
+                  if (val <= startMinutes) setStartMinutes(Math.max(DEPT_START_MINUTES, val - 60));
                 }}
-                className="w-full bg-zinc-900 border border-white/[0.08] rounded-xl px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-emerald-500/40 cursor-pointer font-medium"
+                className="w-full h-9 px-2.5 rounded-md bg-canvas border border-line font-mono text-xs text-ink focus:outline-none focus:border-signal cursor-pointer"
               >
-                {timeStepOptions.filter((t) => t.minutes > startMinutes).map((t) => (
-                  <option key={t.minutes} value={t.minutes} className="bg-zinc-800 text-zinc-100">{t.label} ({minutesToHHMM(t.minutes)})</option>
-                ))}
+                {timeStepOptions
+                  .filter((t) => t.minutes > startMinutes)
+                  .map((t) => (
+                    <option key={t.minutes} value={t.minutes}>{t.label}</option>
+                  ))}
               </select>
             </div>
           </div>
 
-          {/* Lunch Break Warning Banner */}
-          {overlapsLunchBreak(startMinutes, endMinutes) && (
-            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 flex items-start gap-2.5 text-xs">
-              <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-              <div>
-                <strong className="font-bold text-amber-200">
-                  Mandatory Department Lunch Break ({LUNCH_BREAK_LABEL}):
-                </strong>
-                <p className="mt-0.5 text-amber-300/90 font-normal">
-                  University regulations prohibit scheduling lectures, labs, or extra classes during the lunch recess. Please adjust start or end time before 10:30 AM or after 11:45 AM.
-                </p>
-              </div>
+          {isLunch && (
+            <div className="p-3.5 rounded-md bg-hatch-recess border border-recess/40 text-xs text-recess flex items-start gap-2.5 font-medium">
+              <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span>
+                Overlaps mandatory Department Lunch Recess ({LUNCH_BREAK_LABEL}). Adjust start or end time outside recess.
+              </span>
             </div>
           )}
 
-          {/* Row 2b: Reservation Recurrence (Single vs Weekly Repeat) */}
-          <div className="p-3.5 rounded-2xl bg-zinc-800/40 border border-white/[0.08] space-y-2.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                <Repeat className="w-3.5 h-3.5 text-indigo-400" />
-                Session Recurrence
-              </label>
-              <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-white/[0.06]">
-                <button
-                  type="button"
-                  onClick={() => setRecurrenceType('once')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    recurrenceType === 'once'
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  One-Time Session
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRecurrenceType('weekly')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    recurrenceType === 'weekly'
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  Repeat Weekly
-                </button>
+          {/* Row 3: Recurrence */}
+          <div className="p-4 rounded-lg bg-sunken/70 border border-line space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="kicker flex items-center gap-1.5 text-ink">
+                <Repeat className="w-3.5 h-3.5 text-signal" /> Recurrence
+              </span>
+              <div className="inline-flex p-0.5 rounded-md bg-canvas border border-line">
+                {(['once', 'weekly'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setRecurrenceType(mode)}
+                    className={`h-7 px-3 rounded-sm text-xs font-medium cursor-pointer transition-colors ${
+                      recurrenceType === mode
+                        ? 'bg-ink text-canvas font-semibold'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {mode === 'once' ? 'One-Time' : 'Weekly'}
+                  </button>
+                ))}
               </div>
             </div>
 
             {recurrenceType === 'weekly' && (
-              <div className="space-y-2 pt-2 border-t border-white/[0.06] animate-in fade-in duration-150">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-zinc-300">Repeat For:</span>
-                  <div className="flex gap-1.5">
-                    {[2, 4, 8, 12].map((w) => (
-                      <button
-                        key={w}
-                        type="button"
-                        onClick={() => setRepeatWeeks(w)}
-                        className={`px-3 py-1 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                          repeatWeeks === w
-                            ? 'bg-indigo-600 text-white shadow-sm'
-                            : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-750 border border-white/[0.06]'
-                        }`}
-                      >
-                        {w} Weeks
-                      </button>
-                    ))}
-                  </div>
+              <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="text-muted font-mono">
+                  Every {getDayOfWeek(date)} · {repeatWeeks * selectedBatches.length} total sessions
+                </span>
+                <div className="flex gap-1.5">
+                  {[2, 4, 8, 12].map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => setRepeatWeeks(w)}
+                      className={`h-7 px-2.5 rounded-sm font-mono text-[11px] border cursor-pointer ${
+                        repeatWeeks === w
+                          ? 'bg-signal text-signal-ink border-signal font-semibold'
+                          : 'bg-surface text-muted border-line hover:text-ink'
+                      }`}
+                    >
+                      {w}w
+                    </button>
+                  ))}
                 </div>
-
-                <div className="p-2.5 rounded-xl bg-zinc-900/80 border border-white/[0.06] text-xs text-zinc-300 space-y-1">
-                  <div className="font-bold text-zinc-100 flex items-center justify-between">
-                    <span>Every {getDayOfWeek(date)} for {repeatWeeks} Weeks</span>
-                    <span className="text-[10px] font-mono font-bold text-indigo-400 bg-indigo-500/15 px-2 py-0.5 rounded-lg border border-indigo-500/25">
-                      {repeatWeeks * selectedBatches.length} Sessions Total
-                    </span>
-                  </div>
-                  <div className="text-zinc-500 font-mono text-[10px] truncate">
-                    Dates: {recurringDates.join(' • ')}
-                  </div>
-                </div>
-
-                {multiWeekConflicts.length > 0 && (
-                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs space-y-1">
-                    <div className="font-bold flex items-center gap-1.5 text-amber-300">
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                      <span>Clash Detected in Future Weeks ({multiWeekConflicts.length} {multiWeekConflicts.length === 1 ? 'week has' : 'weeks have'} clashes)</span>
-                    </div>
-                    <ul className="list-disc pl-4 text-[11px] space-y-0.5 text-amber-300/80">
-                      {multiWeekConflicts.map((c, i) => (
-                        <li key={i}>
-                          <strong>Week {c.weekNum} ({c.date}):</strong> {c.conflicts.join(', ')}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
               </div>
             )}
           </div>
 
-          {/* Row 3: Target Batches Selection */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-zinc-300">
-              Assigned Semester Batches (Select one or multiple for combined lecture)
-            </label>
+          {/* Row 4: Cohorts */}
+          <div className="space-y-2">
+            <label className="kicker">Cohorts</label>
             <div className="flex flex-wrap gap-1.5">
               {availableBatches.map((b) => {
-                const isSelected = selectedBatches.includes(b);
+                const active = selectedBatches.includes(b);
                 return (
                   <button
                     key={b}
                     type="button"
-                    onClick={() => handleToggleBatch(b)}
-                    className={`px-3 py-1.5 text-xs rounded-xl transition cursor-pointer font-semibold ${
-                      isSelected
-                        ? 'bg-indigo-600 text-white shadow-sm border border-indigo-500'
-                        : 'bg-zinc-800/80 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 border border-white/[0.06]'
+                    onClick={() => toggleBatch(b)}
+                    className={`h-8 px-3 rounded-md text-xs font-medium border cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-ink text-canvas border-ink font-semibold'
+                        : 'bg-sunken text-muted border-line hover:text-ink'
                     }`}
                   >
                     {b}
@@ -684,49 +534,45 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </div>
           </div>
 
-          {/* Row 4: Faculty & Venue Assignments */}
+          {/* Row 5: Faculty & Venue */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            
-            {/* Faculty Selection */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-indigo-400" />
-                  Assign Faculty Member
+                <label className="kicker flex items-center gap-1">
+                  <User className="w-3 h-3 text-signal" /> Faculty
                 </label>
                 <button
                   type="button"
-                  onClick={() => setIsCustomTeacher(!isCustomTeacher)}
-                  className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300 bg-indigo-500/15 hover:bg-indigo-500/25 px-2 py-0.5 rounded-lg border border-indigo-500/25 transition"
+                  onClick={() => setIsCustomTeacher((p) => !p)}
+                  className="font-mono text-[10px] text-signal hover:underline cursor-pointer"
                 >
-                  {isCustomTeacher ? '← Select Listed' : '+ Guest Speaker'}
+                  {isCustomTeacher ? 'Select Listed' : '+ Guest Speaker'}
                 </button>
               </div>
 
               {isCustomTeacher ? (
                 <input
-                  type="text"
                   value={customTeacher}
                   onChange={(e) => setCustomTeacher(e.target.value)}
-                  placeholder="e.g. Dr. Yann LeCun (Guest Speaker)"
-                  className="w-full bg-zinc-800/70 border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/40 font-medium"
+                  placeholder="Guest speaker name"
+                  className="w-full h-10 px-3 rounded-md bg-sunken border border-line text-xs text-ink focus:outline-none focus:border-signal"
                 />
               ) : (
                 <select
                   value={teacherName}
                   onChange={(e) => setTeacherName(e.target.value)}
-                  className="w-full bg-zinc-800/70 border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/40 cursor-pointer font-medium"
+                  className="w-full h-10 px-3 rounded-md bg-sunken border border-line text-xs text-ink focus:outline-none focus:border-signal cursor-pointer"
                 >
-                  <optgroup label={`Available Faculty (${freeTeachers.length})`}>
+                  <optgroup label={`Available (${freeTeachers.length})`}>
                     {freeTeachers.map((t) => (
-                      <option key={t} value={t} className="bg-zinc-800 text-zinc-100">✓ {t}</option>
+                      <option key={t} value={t}>✓ {t}</option>
                     ))}
                   </optgroup>
                   {busyTeachers.length > 0 && (
-                    <optgroup label="Occupied / Busy Faculty (Conflict)">
+                    <optgroup label="Occupied (Conflict)">
                       {busyTeachers.map(({ teacher, reason }) => (
-                        <option key={teacher} value={teacher} className="bg-zinc-800 text-zinc-400">
-                          ⚠️ {teacher} — {reason}
+                        <option key={teacher} value={teacher}>
+                          ⚠ {teacher} — {reason}
                         </option>
                       ))}
                     </optgroup>
@@ -735,46 +581,43 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               )}
             </div>
 
-            {/* Venue Selection */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-sky-400" />
-                  Assign Venue / Lab
+                <label className="kicker flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-signal" /> Venue
                 </label>
                 <button
                   type="button"
-                  onClick={() => setIsCustomVenue(!isCustomVenue)}
-                  className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 bg-sky-500/15 hover:bg-sky-500/25 px-2 py-0.5 rounded-lg border border-sky-500/25 transition"
+                  onClick={() => setIsCustomVenue((p) => !p)}
+                  className="font-mono text-[10px] text-signal hover:underline cursor-pointer"
                 >
-                  {isCustomVenue ? '← Select Listed' : '+ Custom Venue'}
+                  {isCustomVenue ? 'Select Listed' : '+ Custom'}
                 </button>
               </div>
 
               {isCustomVenue ? (
                 <input
-                  type="text"
                   value={customVenue}
                   onChange={(e) => setCustomVenue(e.target.value)}
-                  placeholder="e.g. Auditorium Hall B / Lab 6"
-                  className="w-full bg-zinc-800/70 border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500/40 font-medium"
+                  placeholder="Room or auditorium"
+                  className="w-full h-10 px-3 rounded-md bg-sunken border border-line text-xs text-ink focus:outline-none focus:border-signal"
                 />
               ) : (
                 <select
                   value={venue}
                   onChange={(e) => setVenue(e.target.value)}
-                  className="w-full bg-zinc-800/70 border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500/40 cursor-pointer font-medium"
+                  className="w-full h-10 px-3 rounded-md bg-sunken border border-line text-xs text-ink focus:outline-none focus:border-signal cursor-pointer"
                 >
-                  <optgroup label={`Available Venues (${freeVenues.length})`}>
+                  <optgroup label={`Open (${freeVenues.length})`}>
                     {freeVenues.map((v) => (
-                      <option key={v} value={v} className="bg-zinc-800 text-zinc-100">✓ {v}</option>
+                      <option key={v} value={v}>✓ {v}</option>
                     ))}
                   </optgroup>
                   {busyVenues.length > 0 && (
-                    <optgroup label="Occupied Venues (Conflict)">
-                      {busyVenues.map(({ venue, reason }) => (
-                        <option key={venue} value={venue} className="bg-zinc-800 text-zinc-400">
-                          ⚠️ {venue} — {reason}
+                    <optgroup label="Occupied (Conflict)">
+                      {busyVenues.map(({ venue: v, reason }) => (
+                        <option key={v} value={v}>
+                          ⚠ {v} — {reason}
                         </option>
                       ))}
                     </optgroup>
@@ -782,122 +625,89 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 </select>
               )}
             </div>
-
           </div>
 
-          {/* High-Contrast Conflict Alert Banner (Week 1 / Single Date) */}
-          {conflictResult.hasConflict && (
-            <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-rose-300">
-                <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0" />
-                <span>Collision Conflict Detected ({conflictResult.conflicts.length})</span>
+          {/* Conflict / Verified Status */}
+          {conflictResult.hasConflict && !isLunch && (
+            <div className="p-4 rounded-md border border-crimson/30 bg-crimson/[0.07] space-y-2 text-xs">
+              <div className="font-semibold text-crimson flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4" />
+                {conflictResult.conflicts.length} conflict(s) on {date}
               </div>
-              <ul className="text-xs text-rose-300/80 space-y-1 pl-6 list-disc font-medium">
-                {conflictResult.conflicts.map((conf, i) => (
-                  <li key={i}>{conf.description}</li>
-                ))}
+              <ul className="list-disc pl-5 text-muted space-y-1">
+                {conflictResult.conflicts.map((c, i) => <li key={i}>{c.description}</li>)}
               </ul>
-              <div className="pt-2 border-t border-rose-500/20 flex items-center justify-between">
-                <label className="flex items-center gap-2 text-[11px] text-rose-300 cursor-pointer font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={forceBook}
-                    onChange={(e) => setForceBook(e.target.checked)}
-                    className="rounded border-rose-500/40 text-rose-500 focus:ring-rose-500/30 bg-zinc-800"
-                  />
-                  <span>Admin override (Schedule despite conflict)</span>
-                </label>
-              </div>
+              <label className="inline-flex items-center gap-2 pt-2 text-[11px] font-medium text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={forceBook}
+                  onChange={(e) => setForceBook(e.target.checked)}
+                  className="accent-signal"
+                />
+                Admin override (book despite conflict)
+              </label>
             </div>
           )}
 
-          {/* Multi-Week Recurring Conflicts Banner (Weeks 2..N) */}
-          {hasMultiWeekConflict && (
-            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
-                <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                <span>Future Recurring Week Conflicts ({multiWeekConflicts.length} {multiWeekConflicts.length === 1 ? 'week has' : 'weeks have'} clashes)</span>
+          {multiWeekConflicts.length > 0 && (
+            <div className="p-4 rounded-md border border-recess/30 bg-recess/[0.08] space-y-2 text-xs">
+              <div className="font-semibold text-recess flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4" />
+                Future week clashes ({multiWeekConflicts.length} week(s))
               </div>
-              <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
-                {multiWeekConflicts.map((c, i) => (
-                  <div key={i} className="text-xs bg-zinc-850 p-2.5 rounded-xl border border-amber-500/20">
-                    <p className="font-semibold text-amber-200">Week {c.weekNum} ({c.date}):</p>
-                    <ul className="text-amber-300/80 list-disc pl-5 font-normal mt-0.5 space-y-0.5">
-                      {c.conflicts.map((desc, di) => (
-                        <li key={di}>{desc}</li>
-                      ))}
-                    </ul>
+              <div className="space-y-1.5 max-h-28 overflow-y-auto text-[11px] text-muted">
+                {multiWeekConflicts.map((c) => (
+                  <div key={c.date}>
+                    <strong className="text-ink">Wk {c.weekNum} ({c.date}):</strong>{' '}
+                    {c.descriptions.join('; ')}
                   </div>
                 ))}
               </div>
-              <div className="pt-2 border-t border-amber-500/20">
-                <label className="flex items-center gap-2 text-[11px] text-amber-300 cursor-pointer font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={forceBook}
-                    onChange={(e) => setForceBook(e.target.checked)}
-                    className="rounded border-amber-500/40 text-amber-500 focus:ring-amber-500/30 bg-zinc-800"
-                  />
-                  <span>Admin override (Schedule recurring despite future clashes)</span>
-                </label>
-              </div>
+              <label className="inline-flex items-center gap-2 pt-1 text-[11px] font-medium text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={forceBook}
+                  onChange={(e) => setForceBook(e.target.checked)}
+                  className="accent-signal"
+                />
+                Admin override for future weeks
+              </label>
             </div>
           )}
 
-          {!hasAnyConflict && (
-            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5 text-xs text-emerald-300 font-medium">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+          {!hasAnyConflict && !isLunch && (
+            <div className="p-3.5 rounded-md border border-open/30 bg-open/[0.07] text-xs text-open flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 flex-shrink-0" />
               <span>
-                <strong className="text-emerald-200 font-semibold">Conflict Verified:</strong> Faculty member, venue, and assigned batches are completely free at this time{recurrenceType === 'weekly' ? ` across all ${repeatWeeks} weeks.` : '.'}
+                Verified — cohort, faculty, and venue clear
+                {recurrenceType === 'weekly' ? ` across all ${repeatWeeks} weeks.` : '.'}
               </span>
             </div>
           )}
 
-          {/* Footer Actions */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-white/[0.08]">
-            <div className="text-xs">
-              {overlapsLunchBreak(startMinutes, endMinutes) ? (
-                <span className="text-amber-300 font-semibold flex items-center gap-1.5 bg-amber-500/15 px-3 py-1.5 rounded-xl border border-amber-500/30">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                  <span>Overlaps Lunch Break ({LUNCH_BREAK_LABEL})</span>
-                </span>
-              ) : hasAnyConflict && !forceBook ? (
-                <span className="text-rose-300 font-semibold flex items-center gap-1.5 bg-rose-500/15 px-3 py-1.5 rounded-xl border border-rose-500/30">
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />
-                  <span>Conflict detected. Check override or change slot.</span>
-                </span>
-              ) : (
-                <span className="text-emerald-300 font-semibold flex items-center gap-1.5 bg-emerald-500/15 px-3 py-1.5 rounded-xl border border-emerald-500/30">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
-                  <span>Slot verified & ready to reserve</span>
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center space-x-3 w-full sm:w-auto justify-end">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold text-zinc-300 bg-zinc-800 hover:bg-zinc-750 border border-white/[0.08] transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className={`px-6 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer ${
-                  isBlocked
-                    ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/20 active:scale-98'
-                    : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20 active:scale-98'
-                }`}
-              >
-                {isBlocked ? 'Confirm (Resolve Conflict)' : 'Confirm Reservation'}
-              </button>
-            </div>
+          {/* Footer */}
+          <div className="pt-4 border-t border-line flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-10 px-4 rounded-md bg-elevated border border-line text-xs font-medium text-muted hover:text-ink cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isBlocked}
+              className={`h-10 px-5 rounded-md text-xs font-semibold transition cursor-pointer ${
+                isBlocked
+                  ? 'bg-elevated text-subtle border border-line cursor-not-allowed'
+                  : 'bg-signal text-signal-ink hover:brightness-110 shadow-signal-glow'
+              }`}
+            >
+              Confirm Reservation
+            </button>
           </div>
-
         </form>
-
-      </div>
+      </motion.div>
     </div>
   );
 };

@@ -264,3 +264,92 @@ export function getDistinctVenues(schedule: ScheduleRow[]): string[] {
 export function getDistinctSubjects(schedule: ScheduleRow[]): string[] {
   return Array.from(new Set(schedule.map((r) => r.subject))).filter(Boolean).sort();
 }
+
+/**
+ * Counts real direct overlaps (teacher, venue, or batch) across the full schedule.
+ */
+export function countScheduleConflicts(schedule: ScheduleRow[]): {
+  total: number;
+  directOverlaps: number;
+  lunchViolations: number;
+} {
+  let directOverlaps = 0;
+  let lunchViolations = 0;
+  const byDate = new Map<string, ScheduleRow[]>();
+
+  for (const row of schedule) {
+    if (Math.max(row.startMinutes, LUNCH_BREAK_START_MINUTES) < Math.min(row.endMinutes, LUNCH_BREAK_END_MINUTES)) {
+      lunchViolations++;
+    }
+    const list = byDate.get(row.date) || [];
+    list.push(row);
+    byDate.set(row.date, list);
+  }
+
+  for (const rows of byDate.values()) {
+    for (let i = 0; i < rows.length; i++) {
+      for (let j = i + 1; j < rows.length; j++) {
+        const a = rows[i];
+        const b = rows[j];
+        if (Math.max(a.startMinutes, b.startMinutes) >= Math.min(a.endMinutes, b.endMinutes)) continue;
+        const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+        if (norm(a.teacherName) === norm(b.teacherName)) directOverlaps++;
+        if (norm(a.venue) === norm(b.venue)) directOverlaps++;
+        if (norm(a.courseSem) === norm(b.courseSem)) directOverlaps++;
+      }
+    }
+  }
+
+  return {
+    total: directOverlaps + lunchViolations,
+    directOverlaps,
+    lunchViolations,
+  };
+}
+
+/**
+ * Computes free slots for a single resource (teacher or venue) on a given date,
+ * properly splitting around the mandatory lunch break and applying transit buffer.
+ */
+export function getResourceFreeSlots(
+  schedule: ScheduleRow[],
+  targetDate: string,
+  predicate: (row: ScheduleRow) => boolean,
+  idPrefix: string,
+  minDurationMinutes: number = 30
+): { occupied: ScheduleRow[]; freeSlots: FreeSlot[] } {
+  const occupied = schedule
+    .filter((r) => r.date === targetDate && predicate(r))
+    .sort((a, b) => a.startMinutes - b.startMinutes);
+
+  const occupiedIntervals: TimeInterval[] = occupied.map((r) => ({
+    startMinutes: Math.max(DEPT_START_MINUTES, r.startMinutes - TRANSIT_BUFFER_MINUTES),
+    endMinutes: Math.min(DEPT_END_MINUTES, r.endMinutes + TRANSIT_BUFFER_MINUTES),
+  }));
+
+  occupiedIntervals.push({
+    startMinutes: LUNCH_BREAK_START_MINUTES,
+    endMinutes: LUNCH_BREAK_END_MINUTES,
+  });
+
+  const freeIntervals = invertOccupiedBlocks(occupiedIntervals);
+  const freeSlots: FreeSlot[] = freeIntervals
+    .filter((interval) => interval.endMinutes - interval.startMinutes >= minDurationMinutes)
+    .map((interval, index) => {
+      const duration = interval.endMinutes - interval.startMinutes;
+      return {
+        id: `${idPrefix}-${interval.startMinutes}-${interval.endMinutes}-${index}`,
+        date: targetDate,
+        startMinutes: interval.startMinutes,
+        endMinutes: interval.endMinutes,
+        startTime: minutesToReadable(interval.startMinutes),
+        endTime: minutesToReadable(interval.endMinutes),
+        formattedRange: formatTimeRangeToCSV(interval.startMinutes, interval.endMinutes),
+        durationMinutes: duration,
+        durationFormatted: formatDuration(duration),
+        applicableBatches: [],
+      };
+    });
+
+  return { occupied, freeSlots };
+}

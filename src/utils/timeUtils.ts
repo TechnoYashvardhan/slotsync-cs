@@ -158,7 +158,9 @@ export function isValidDateDDMMYYYY(dateStr: string): boolean {
   if (day < 1 || day > 31) return false;
   if (year < 2000 || year > 2100) return false;
 
-  return true;
+  // Verify calendar round-trip (rejects 31-02-2026, 31-04-2026, etc.)
+  const d = new Date(year, month - 1, day);
+  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day;
 }
 
 /**
